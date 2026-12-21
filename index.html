@@ -471,9 +471,85 @@ def('termo','Termostat z obudową','Termostat',[0,63,347],[9,17],'Na przedzie si
  tube(spring,1.5,st,10,1);
  for(let [z,r,h,m] of [[-5,16,2,st],[-28.5,16.5,2.5,st],[-32,8,6,bronze],[-34.9,21.5,3.6,st],[-37.25,9,.9,ed]])cyl([0,0,z],Z,r,h,m,48,.5);
 }
-def('pompa','Pompa wody','Pompa wody',[0,0,281],F,'Na czole bloku, między termostatem a kołem wału.','Wirnik wymusza obieg płynu. Wałek pompy napędza pasek przez koło przykręcone czterema śrubami.','kolo termo went');
-lathe([0,130,335],Z,[[-40,30],[-24,32],[-22,44],[7,44],[9,36],[23,26],[28,15],[45,15]],al,28);boltRing([0,130,344],Z,40,4,4);
-circle([0,130,296],Z,21,8,(v,t)=>plate(v,Z,24,5,18,iron,1,t+.52));
+// Water pump, BMW 11 51 7 509 985; Saleri-style composite impeller.
+// Reference: BMW catalogue O-ring 68 x 5; compatible LPR WP0215 impeller Ø74.
+// Other dimensions are based on photographs and existing accessory alignment.
+def('pompa','Pompa wody','Pompa wody',[0,0,281],F,'Na czole bloku, między termostatem a kołem wału.','Pompa mechaniczna z kompozytowym wirnikiem, żebrowanym korpusem aluminiowym, czterema otworami montażowymi i dwiema gwintowanymi tulejami do demontażu. Cztery otwory piasty mocują koło pasowe; gwint na osi przyjmuje sprzęgło wiskotyczne.','kolo termo went');
+{
+ const pumpMount=mount('pompa'),origin=[0,130,335];
+ local=v=>pumpMount(add(origin,v));
+ const A=[0,0,0],center=z=>[0,0,z];
+ // Insert spigot, machined sealing land and 68 x 5 O-ring.
+ lathe(A,Z,[[-25,27],[-23,32],[-17,34],[-12,34],[-11,36.3],[-7,36.3],[-6,34],[-1,34],[0,41],[3,42]],al,64);
+ lathe(center(-9),Z,[[-2.5,36.5],[-2,38],[-1,38.85],[0,39],[1,38.85],[2,38],[2.5,36.5],[1.7,34.8],[0,34],[-1.7,34.8]],ru,64,true);
+ // Four main stud flanges and two smaller threaded extraction lugs.
+ cyl(center(4),Z,42,8,cast,64,1.3);
+ for(let [x,y,r,ri] of [[-36,34,10.5,3.8],[36,34,10.5,3.8],[-36,-34,10.5,3.8],[36,-34,10.5,3.8],[-47,0,8.5,3.0],[47,0,8.5,3.0]]){
+   let d=Math.hypot(x,y),w=unit([x,y,0]),t=unit([-y,x,0]),p=mul(w,min(36,d-9)),q=mul(w,d-7.5);
+   let v=[add(p,mul(t,r*.75)),add(q,mul(t,r*.72)),add(q,mul(t,-r*.72)),add(p,mul(t,-r*.75))];
+   let lo=v.map(v=>vertex([v[0],v[1],0])),hi=v.map(v=>vertex([v[0],v[1],8]));
+   strip(lo,hi,cast);polygon(lo,cast);polygon(hi,cast);
+   ring([x,y,4],Z,r,ri,8.8,al,32);
+   if(y===0)for(let k=0;k<4;k++)ring([x,y,1+k*1.6],Z,ri+.62,ri-.20,.45,iron,20);
+ }
+ // Join the six bosses with continuous cast flange webs, keeping bore openings clear.
+ const flangeLugs=[[36,34,0],[-36,34,0],[-47,0,0],[-36,-34,0],[36,-34,0],[47,0,0]];
+ for(let i=0;i<flangeLugs.length;i++){
+   let x=flangeLugs[i],y=flangeLugs[(i+1)%flangeLugs.length],u=unit(sub(y,x)),n=[-u[1],u[0],0];
+   let p=add(x,mul(u,6.6)),q=add(y,mul(u,-6.6));
+   let profile=[add(p,mul(n,-4)),add(q,mul(n,-4)),add(q,mul(n,6)),add(p,mul(n,6))];
+   let lo=profile.map(v=>vertex([v[0],v[1],0])),hi=profile.map(v=>vertex([v[0],v[1],8]));
+   strip(lo,hi,cast);polygon(lo,cast);polygon(hi,cast);
+ }
+ // Cast tapered bearing housing with visible outer reinforcement ribs.
+ lathe(A,Z,[[8,34],[10,34],[20,27],[31,22],[38,20],[42,20]],cast,48);
+ for(let i=0;i<12;i++){
+   let t=TAU*i/12,dir=[cos(t),sin(t),0],tan=[-sin(t),cos(t),0];
+   let corners=[[33,8],[39,8],[22,40],[19,41]];
+   let side=k=>corners.map(([r,z])=>vertex(add(add(mul(dir,r),mul(tan,k*2)),[0,0,z])));
+   let u=side(-1),v=side(1);strip(u,v,cast);polygon(u,al);polygon(v,cast);
+ }
+ // Mechanical seal and shaft in front of the bearing housing.
+ ring(center(42.4),Z,20,11,3.5,iron,48);
+ cyl(center(43),Z,10.5,14,st,40,1);
+ // Machined pulley mounting hub. Four actual through bores, radius shared with pulley bolts.
+ for(let k=0;k<4;k++){
+   let t=k*TAU/4,bc=[26*cos(t),26*sin(t)],poly=[];
+   for(let j=0;j<=16;j++){let a=t-TAU/8+j*TAU/64;poly.push([35*cos(a),35*sin(a)])}
+   for(let j=16;j>=0;j--){let a=t-TAU/8+j*TAU/64;poly.push([14*cos(a),14*sin(a)])}
+   let inner=poly.map(([x,y])=>{let dx=x-bc[0],dy=y-bc[1],d=Math.hypot(dx,dy);return [bc[0]+3.05*dx/d,bc[1]+3.05*dy/d]});
+   let make=(p,z)=>p.map(([x,y])=>vertex([x,y,z]));
+   let o0=make(poly,48),o1=make(poly,54),i0=make(inner,48),i1=make(inner,54);
+   strip(o0,i0,st);strip(o1,i1,ed);strip(o0,o1,st);strip(i0,i1,iron);
+ }
+ cyl(center(51),Z,14,6,st,48);
+ lathe(A,Z,[[54,18],[55,17.4],[57,14.4],[61,12.5],[62,11.8],[74,11.8],[75,10.8]],st,48);
+ // Visible threaded nose (nominal diameter estimated from photos, no manufacturing claim).
+ let thread=[];
+ for(let i=0;i<=200;i++){let f=i/200,t=-TAU*8*f;thread.push([11.9*cos(t),11.9*sin(t),62+12*f])}
+ tube(thread,.66,st,8,1);
+ ring(center(75),Z,10.75,7.1,1.1,ed,40);
+ cyl(center(73.5),Z,7,1,iron,32);
+ // Closed composite impeller; two shrouds and seven curved centrifugal vanes.
+ cyl(center(-47),Z,36.9,3.4,bk,64,1);
+ lathe(A,Z,[[-44,14],[-44,34.5],[-42.5,36.9],[-40.5,36.9],[-39.5,33.5],[-37,18],[-35,13]],bk,64);
+ ring(center(-30),Z,36.9,17,3.6,bk,64);
+ cyl(center(-37),Z,9,23,st,32);
+ ring(center(-49),Z,8.4,6,1.8,st,40);
+ for(let i=0;i<7;i++){
+   let a=i*TAU/7,prev0=null,prev1=null;
+   for(let j=0;j<=16;j++){
+     let f=j/16,r=13+23.5*f,t=a+.82*(1-f);
+     let v=(z,u)=>vertex([r*cos(t+u),r*sin(t+u),z]);
+     let lo=[v(-44,-.055),v(-44,.055)],hi=[v(-31,-.055),v(-31,.055)];
+     if(prev0){quad(prev0[0],lo[0],hi[0],prev1[0],bk);quad(prev0[1],prev1[1],hi[1],lo[1],mid);quad(prev0[0],prev0[1],lo[1],lo[0],bk);quad(prev1[0],hi[0],hi[1],prev1[1],bk)}
+     else quad(lo[0],lo[1],hi[1],hi[0],bk);
+     prev0=lo;prev1=hi;
+   }
+   quad(prev0[0],prev1[0],prev1[1],prev0[1],bk);
+   cyl([25*cos(a),25*sin(a),-48.7],Z,2.1,0.7,mid,16,.25);
+ }
+}
 def('kolo','Koło pasowe pompy wody','Koło pompy',[0,0,395],F,'Nad dużym kołem wału. Na środku widać cztery śruby i piastę.','Pasek główny obraca kołem i wałkiem pompy. Do wystającej osi mocuje się sprzęgło wiskotyczne wentylatora.','pompa went pas');
 function wheel(x,y,r,z=373,h=28,m=bk,n=4){
  let c=[x,y,z],ribs=z===403?5:6,wb=3.56*ribs;
@@ -485,7 +561,7 @@ function wheel(x,y,r,z=373,h=28,m=bk,n=4){
 }
 lathe([0,130,373],Z,[[-21,60],[-19.5,61],[-18,60],[-12,59],[12,59],[15,61],[17,61],[20,55],[20,48,mid],[12,43],[12,37],[20,32],[21,20,mid],[-21,20]],bk,48,true);
 for(let i=0;i<6;i++)ring([0,130,363+3.56*i],Z,60.9,58,2,iron,48);
-boltRing([0,130,394],Z,26,4,4.9);cyl([0,130,390],Z,20,11,al,24);cyl([0,130,397],Z,10,26,ed,20,1);for(let z=396;z<=408;z+=3)cyl([0,130,z],Z,10.6,1.2,iron,18)
+boltRing([0,130,394],Z,26,4,4.9);
 def('went','Wentylator i sprzęgło wiskotyczne','Wentylator',[0,0,584],[20,12],'Przed pompą wody, od strony chłodnicy. Wariant z automatem.','Sprzęgło wiskotyczne reaguje na temperaturę powietrza za chłodnicą i zmienia moment przenoszony na wentylator.','kolo pompa termo wentel');
 cyl([0,130,425],Z,18.48,45,st,6);cyl([0,130,458],Z,84,25,bk,48,4);
 ring([0,130,473],Z,85,69,7,mid,48);boltRing([0,130,479],Z,78,3,5);
@@ -1217,6 +1293,7 @@ const specs={
 
  wentel:'W katalogu BMW dla E46 330Ci z 01/2001 · 64 54 6 988 913 · numer części zamiennej',
  went:'BMW 11 52 1 712 058 · 11 łopatek · Ø 420 mm · 3 śruby do sprzęgła',
+ pompa:'BMW 11 51 7 509 985 · uszczelka 68 × 5 mm (katalog BMW) · wirnik Ø74 mm (zamiennik LPR WP0215); pozostałe wymiary szacowane ze zdjęć',
  kolo:'BMW 11 51 1 436 590 · 4 śruby · wymiary wg VAICO V20-1591, Ø 122 × 42 mm',
  tlumik:'BMW 11 23 1 438 995 · średnice wg zamiennika Ø 194 i 129 mm',
  zawory:'BMW TIS · 12 dolotowych Ø 33 mm · 12 wydechowych Ø 30,5 mm · trzonki nominalnie Ø 6 mm',
