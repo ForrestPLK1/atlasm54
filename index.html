@@ -393,17 +393,84 @@ cyl([88,55,-239],X,14,49,bk,16);plate([106,56,-226],X,54,23,9,mid,4);bolt([112,5
 def('rozrusznik','Rozrusznik','Rozrusznik',[212,-74,-186],B,'Na styku silnika i skrzyni, pod tylną częścią dolotu.','Wysuwa zębnik w stronę wieńca tarczy i obraca wałem podczas rozruchu.','tarcza ckp');
 cyl([147,87,-214],Z,43,162,iron,26,5);cyl([147,87,-289],Z,48,23,al,22,4);cyl([154,135,-223],Z,22,104,st,20,3);cyl([154,135,-167],Z,10,13,cu,12);cyl([147,87,-316],Z,15,37,st,12);
 grp=5;
-def('termo','Termostat z obudową','Termostat',[0,63,347],[9,17],'Na przedzie silnika, nad pompą wody i pod VANOS-em.','Reguluje przepływ przez chłodnicę. Sterownik może podgrzać element termostatu, by przy dużym obciążeniu otworzył się wcześniej.','pompa went vanos gorny dolny termonat');
-plate([-83,238,349],Z,116,73,25,bk,16,.21);
-lathe([-81,238,367],Z,[[-16,38],[1,40],[14,38],[20,33],[21,29],[25,28]],bk,36);
-cyl([-81,238,393],Z,19,4,mid,24,1);
-for(let j of [-1,1]){
- let path=j>0?[[-61,242,380],[-30,260,385],[10,271,388],[40,286,404]]:[[-102,231,381],[-138,212,382],[-178,189,397],[-198,174,414]];
- let end=path[3],w=unit(sub(end,path[2]));tube(path,18,bk,20,4);
- ring(end,w,22,15.7,21,mid,24);ring(add(end,mul(w,9)),w,22.9,16,5,iron,24);cyl(add(end,mul(w,7)),w,16,.5,ru,20)}
-for(let [x,y] of [[-126,256],[-111,205],[-35,271],[-38,220]]){cyl([x,y,361],Z,10,15,bk,16);bolt([x,y,370],Z,5)}
-box(-63,259,392,24,24,31,ru,4);box(-63,259,409,17,14,2,iron,2);
-tube([[-63,259,405],[-48,265,420],[-10,292,415],[18,316,385],[11,354,267]],4.6,ru);
+// MAHLE/BEHR TM 13 97 / BMW 11 53 7 509 227.
+// Model reference: front, rear and dimensioned side/face views.
+// Local origin = estimated centre of valve at engine mounting face (mm).
+// Only outlet Ø38.5, valve Ø43 and rear projection 37.7 are sourced dimensions.
+const thermoOrigin=[-83,238,335];
+const thermoPoint=v=>add(thermoOrigin,v);
+const thermoUpper=[96,46,35], thermoLower=[-36,-72,35];
+const thermoUpperAxis=unit([.94,.34,0]), thermoLowerAxis=unit([-.38,-.92,0]);
+def('termo','Termostat z obudową','Termostat',[0,63,347],[9,17],'Na przedzie silnika, nad pompą wody i pod VANOS-em.','Termostat mapowany MAHLE/BEHR TM 13 97. Czarna obudowa z dwoma asymetrycznymi króćcami, czterema otworami montażowymi i złączem grzałki. Obróć część, aby zobaczyć zawór, sprężynę i uszczelkę od strony silnika.','pompa went vanos gorny dolny termonat');
+{
+ local=v=>vehicle(thermoPoint(v));
+ const flangeZ=4;
+ // Annular main flange, asymmetric bypass neck, triangular mounting ears.
+ ring([0,0,flangeZ],Z,35,27.5,8,bk,48);
+ ring([0,0,.8],Z,30.1,27.6,2.4,ru,48);
+ const ears=[[-23,36],[42,61],[42,-1],[10,-40]];
+ for(let [x,y] of ears){
+   let d=Math.hypot(x,y),w=unit([x,y,0]),t=unit([-y,x,0]);
+   // Tapered bridge towards the flange, outside of the actual through-hole.
+   let p=mul(w,min(29,d-12)),q=mul(w,d-7.5),profile=[
+     add(p,mul(t,11)),add(q,mul(t,8)),add(q,mul(t,-8)),add(p,mul(t,-11))
+   ];
+   let lower=profile.map(v=>vertex([v[0],v[1],0])),upper=profile.map(v=>vertex([v[0],v[1],8]));
+   strip(lower,upper,bk);polygon(lower,bk);polygon(upper,bk);
+   ring([x,y,flangeZ],Z,11.3,4.6,8,bk,32);
+   ring([x,y,flangeZ],Z,6.1,4.6,8.2,st,24);
+ }
+ // Bypass flange: frame with hollow rear recess, aligned with the upper outlet.
+ let s=unit([.79,.61,0]),t=unit([-s[1],s[0],0]),c=[27,26,4];
+ for(let k of [-1,1]) {
+   let p=add(c,mul(t,k*13));
+   plate(p,Z,50,5,8,bk,2,Math.atan2(s[1],s[0]));
+ }
+ for(let k of [-1,1]){
+   let p=add(c,mul(s,k*24));
+   plate(p,Z,5,28,8,bk,2,Math.atan2(s[1],s[0]));
+ }
+ // Broad molded chamber with stepped, softened contours on the front.
+ lathe([0,0,0],Z,[[8,28.8],[11,31],[17,32],[25,32],[32,29],[38,24],[41,17],[42,9]],bk,48);
+ // Two separate swept outlet paths and realistically proportioned hollow collars.
+ function neck(tip,axis,path){
+   let seat=add(tip,mul(axis,-33));
+   tube([...path,seat],18.7,bk,32,5);
+   // Continuous open-ended collar with an inner cylindrical wall and molded locking ribs.
+   lathe(tip,axis,[[-34,18.7],[-33,21.5],[-30.8,21.5],[-30,19.5],[-27,19.5],[-26,22],[-24,22],[-23,19.8],[-20,19.8],[-18,21.3],[-15,19.25],[-1,19.25],[0,18.6],[0,16.3],[-33,16.3]],bk,48,true);
+   circle(add(tip,mul(axis,-27.5)),axis,20.2,8,(v,t)=>{
+     let [u,w]=basis(axis),r=add(mul(u,cos(t)),mul(w,sin(t)));
+     let a=add(v,mul(axis,-3.5)),b=add(v,mul(axis,3.5));
+     rod(a,b,1.65,bk,8);
+     rod(add(a,mul(r,.5)),add(b,mul(r,.5)),1.2,mid,8);
+   });
+ }
+ neck(thermoUpper,thermoUpperAxis,[[14,9,29],[35,24,34],[55,31,35]]);
+ neck(thermoLower,thermoLowerAxis,[[-5,-10,28],[-13,-24,35],[-20,-34,35]]);
+ // Raised heater connector with an open rectangular socket and contact pins.
+ let socket=[-2,21,40];
+ box(socket[0],socket[1],socket[2],23,23,12,bk,4);
+ for(let k of [-1,1]){
+   box(socket[0]+k*10.2,socket[1],49,3,20,12,bk,1);
+   box(socket[0],socket[1]+k*8.6,49,20,3,12,bk,1);
+   box(socket[0]+k*3.1,socket[1],46,1.5,4,8,st,.3);
+ }
+ box(socket[0]+11.5,socket[1],46,4,8,12,mid,1);
+ // Rear valve: shaped support cage, brass actuator, coil and Ø43 disc.
+ for(let k of [-1,1]){
+   box(k*23,0,-13,5,11,26,bk,1.5);
+   box(k*20,0,-26,10,10,4,bk,1);
+ }
+ ring([0,0,-4],Z,23,13.2,3,st,40);
+ cyl([0,0,-15],Z,7.2,27,bronze,32,1);
+ let spring=[];
+ for(let j=0;j<=180;j++){
+   let f=j/180,t=f*TAU*5.25;
+   spring.push([12.7*cos(t),12.7*sin(t),-5-23*f]);
+ }
+ tube(spring,1.5,st,10,1);
+ for(let [z,r,h,m] of [[-5,16,2,st],[-28.5,16.5,2.5,st],[-32,8,6,bronze],[-34.9,21.5,3.6,st],[-37.25,9,.9,ed]])cyl([0,0,z],Z,r,h,m,48,.5);
+}
 def('pompa','Pompa wody','Pompa wody',[0,0,281],F,'Na czole bloku, między termostatem a kołem wału.','Wirnik wymusza obieg płynu. Wałek pompy napędza pasek przez koło przykręcone czterema śrubami.','kolo termo went');
 lathe([0,130,335],Z,[[-40,30],[-24,32],[-22,44],[7,44],[9,36],[23,26],[28,15],[45,15]],al,28);boltRing([0,130,344],Z,40,4,4);
 circle([0,130,296],Z,21,8,(v,t)=>plate(v,Z,24,5,18,iron,1,t+.52));
@@ -606,11 +673,11 @@ for(let i of pair){
 }
 
 def('gorny','Górny przewód chłodnicy','Górny przewód',[44,118,478],[19,44],'Między termostatem a górnym króćcem chłodnicy, przy zbiorniku.','Prowadzi gorący płyn do chłodnicy. Króćce są połączone szybkozłączami z metalowymi spinkami.','termo zbiornik dolny');
-detailHose([[40,286,404],[84,302,414],[157,310,429],[232,330,462],[295,340,485],[309,340,553]],19,ru);
+detailHose([thermoPoint(thermoUpper),thermoPoint(add(thermoUpper,mul(thermoUpperAxis,20))),[84,302,414],[157,310,429],[232,330,462],[295,340,485],[309,340,553]],19,ru);
 tube([[286,341,477],[319,341,482],[352,338,513]],12,bk,14);
 tube([[315,355,517],[274,365,520],[241,369,532],[141,376,545],[-180,376,547],[-289,364,539],[-329,339,558]],5.8,ru,10)
 def('dolny','Dolny przewód chłodnicy','Dolny przewód',[-222,-42,410],[-48,8],'Łączy dolną część chłodnicy z termostatem, po stronie wydechu.','Doprowadza schłodzony płyn. W przewodzie osadzono czujnik temperatury na wyjściu z chłodnicy.','termo gorny cztemp');
-detailHose([[-198,174,414],[-246,146,421],[-295,110,453],[-314,28,474],[-333,-12,501],[-333,-17,551]],20,ru);
+detailHose([thermoPoint(thermoLower),thermoPoint(add(thermoLower,mul(thermoLowerAxis,22))),[-196,132,406],[-246,120,421],[-295,110,453],[-314,28,474],[-333,-12,501],[-333,-17,551]],20,ru);
 def('cztemp','Czujnik temperatury na wylocie chłodnicy','Czujnik płynu',[-315,5,451],[-41,10],'W dolnym przewodzie przy chłodnicy.','Mierzy temperaturę płynu opuszczającego chłodnicę. Czujnik w głowicy mierzy temperaturę w innym punkcie obiegu.','dolny termo');
 cyl([-311,57,466],Z,25,39,bk,20);cyl([-319,79,466],Y,12,43,mid,16);box(-319,102,466,25,29,24,ru,4);
 tube([[-316,105,467],[-343,136,459],[-360,198,471],[-358,289,454]],4,ru,9)
@@ -1138,6 +1205,7 @@ const specs={
  wkladol:'Wzorzec wymiarowy MANN-FILTER HU 925/4 x · Ø 83 × 104 mm · otwór Ø 42 mm',
  wkladpow:'Wzorzec wymiarowy MANN-FILTER C 25 114/1 · 243 × 178 × 58 mm',
  mikrowklad:'Wzorzec wymiarowy MANN-FILTER CUK 6724 · 660 × 95 × 20 mm',
+ termo:'MAHLE TM 13 97 / BMW 11 53 7 509 227 · 97°C · króćce Ø38,5 mm · zawór Ø43 mm · wysunięcie 37,7 mm; pozostała geometria szacowana ze zdjęć',
  termonat:'BMW 17 11 1 437 362 · obieg chłodzenia oleju automatu',
 
  pas:'BMW 11 28 7 636 379 · 6PK × 1538 mm · 6 żeber',
