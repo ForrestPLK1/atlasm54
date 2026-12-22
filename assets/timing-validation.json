@@ -1,0 +1,26 @@
+{
+  "solid_count": 2,
+  "casting_faces": 353,
+  "checks": {
+    "shaft seal seat": {
+      "residual_mm3": 0,
+      "probe_mm3": 15087.498718864987
+    },
+    "crankshaft opening": {
+      "residual_mm3": 0,
+      "probe_mm3": 77089.39327706487
+    },
+    "water pump through opening": {
+      "residual_mm3": 0,
+      "probe_mm3": 201241.4372923802
+    },
+    "14 M6 bolt bores": {
+      "residual_mm3": 0,
+      "probe_mm3": 18242.11955718921
+    },
+    "rear chain cavity": {
+      "residual_mm3": 0,
+      "probe_mm3": 55691.14111034393
+    }
+  }
+}

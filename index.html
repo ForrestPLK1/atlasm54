@@ -119,10 +119,18 @@ button,select,input { font: inherit; }
 <script src="assets/head-cad-data-1.js"></script>
 <script src="assets/head-cad-data-2.js"></script>
 <script src="assets/head-cad-packed.js"></script>
+<script src="assets/timing-cad-data-0.js"></script>
+<script src="assets/timing-cad-packed.js"></script>
+<script src="assets/intake-cad-data-0.js"></script>
+<script src="assets/intake-cad-data-1.js"></script>
+<script src="assets/intake-cad-data-2.js"></script>
+<script src="assets/intake-cad-data-3.js"></script>
+<script src="assets/intake-cad-data-4.js"></script>
+<script src="assets/intake-cad-packed.js"></script>
 <script>
 (async()=>{
 "use strict";
-await Promise.all([globalThis.ATLAS_CAD_READY,globalThis.ATLAS_HEAD_READY]);
+await Promise.all([globalThis.ATLAS_CAD_READY,globalThis.ATLAS_HEAD_READY,globalThis.ATLAS_TIMING_READY,globalThis.ATLAS_INTAKE_READY]);
 const TAU=Math.PI*2, R=Math.PI/180, {sin,cos,sqrt,abs,min,max,round}=Math;
 const axes=[[1,0,0],[0,1,0],[0,0,1]],X=axes[0],Y=axes[1],Z=axes[2];
 const add=(a,b)=>a.map((x,i)=>x+b[i]),mul=(a,n)=>a.map(x=>x*n),sub=(a,b)=>add(a,mul(b,-1)),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],lengthOf=a=>Math.hypot(...a),unit=a=>mul(a,1/(lengthOf(a)||1)),clamp=(n,a,b)=>min(b,max(a,n)),mix=(a,b,t)=>add(a,mul(sub(b,a),t));
@@ -296,7 +304,9 @@ function loadCAD(p,d,note,path){
   const pos=decode(d.xyz,Int16Array,d.vertexCount*3),nor=decode(d.normal,Int16Array,d.vertexCount*3);
   const tri=decode(d.tri,Uint32Array,d.triangleCount*3),mat=decode(d.mat,Uint8Array,d.triangleCount);
   if(tri.some(i=>i>=d.vertexCount)||mat.some(i=>i>=16))throw Error('CAD indices');
-  p.xyz=Float32Array.from(pos,v=>v*d.positionScale);p.normal=Float32Array.from(nor,v=>v*d.normalScale);p.tri=tri;p.mat=mat;p.cad=true;
+  const origin=d.positionOrigin??[0,0,0];
+  if(origin.length!==3||!origin.every(Number.isFinite)||!(d.positionScale>0)||!(d.normalScale>0))throw Error("CAD scale");
+  p.xyz=Float32Array.from(pos,(v,i)=>v*d.positionScale+origin[i%3]);p.normal=Float32Array.from(nor,v=>v*d.normalScale);p.tri=tri;p.mat=mat;p.cad=true;
   p.note=note;p.cadPath=path;p.cadDeflection=d.linearDeflection;
   return true;
  }catch(e){console.warn('AtlasM54: brak prawidłowej siatki CAD części',e);return false}
@@ -1002,9 +1012,14 @@ lathe([-38,410,222],Y,[[-11,43],[-4,43],[0,41],[1,38],[1,31],[5,31],[9,36],[16,3
 circle([-38,421,222],Y,34,22,c=>cyl(c,Y,2,8,bk,6));box(-38,431,222,59,8,12,mid,3);
 box(-38,435,222,22,1,8,gold,2);box(-27,435,219,8,1,4,gold,1);
 def('dekiel','Przednia obudowa rozrządu','Obudowa',[0,0,175],F,'Na czole bloku i głowicy, za osprzętem.','Osłania napęd łańcuchowy. Przed nią znajdują się m.in. koło wału, pompa wody i termostat.','lancuch pompa tlumik');
+{
+const timingCAD=loadCAD(part,globalThis.ATLAS_CAD_TIMING,'Rekonstrukcja dolnej obudowy rozrządu 11141436720: odlew CAD z tylną wnęką, otworem pompy wody, gniazdem uszczelniacza 48×65×10 mm, oddzielnym uszczelniaczem oraz 14 otworami M6. Obrys, żebra i położenia mocowań są szacowane na podstawie katalogu i modelu atlasu.','assets/M54B30-timing.step.zip');
+if(!timingCAD){
 plate([-12,131,313],Z,170,338,32,al,26);plate([-12,125,331],Z,136,274,7,cast,23);
 for(let s of pair)for(let y of [12,74,135,192,260]){let x=s*74-10;cyl([x,y,329],Z,11,15,al,16);bolt([x,y,337])}
 for(let i=0;i<5;i++)plate([-20,80+i*35,337],Z,123,6,5,al,1,.25)
+}
+}
 
 grp=1;
 function pivot(fn){part.dyn=fn}
@@ -1091,6 +1106,9 @@ for(let x of [-88,-36,36,88])bolt([x,277,360],Z,4)
 
 grp=3;
 def('dolot','Kolektor dolotowy','Kolektor',[230,115,0],I,'Sześć łukowatych kanałów po stronie alternatora.','Rozdziela powietrze między cylindry. Wewnątrz znajduje się układ rezonansowy o zmiennej konfiguracji.','disa przep odma stuk');
+{
+const intakeCAD=loadCAD(part,globalThis.ATLAS_CAD_INTAKE,'Rekonstrukcja kolektora 11617525753 w geometrii CAD: wspólna komora, sześć pustych kanałów o krzywoliniowych powierzchniach, dopasowane wloty do głowicy, dziewięć otworów M7, gniazda wtryskiwaczy, wlot przepustnicy i otwór DISA. Kształt i niepotwierdzone wymiary są przybliżone; brak dokumentacji fabrycznej wnętrza.','assets/M54B30-intake.step.zip');
+if(!intakeCAD){
 loft([[154,165,-22,104,436,35],[160,177,-22,128,463,41],[160,206,-22,132,474,43],[158,252,-22,130,480,42],[156,276,-22,105,467,33]],Y,bk);
 for(let z of [-219,-175,-117,-54,8,72,131,184])plate([195,218,z],Z,63,90,7,mid,12,.05);
 for(let i of six){
@@ -1104,6 +1122,8 @@ for(let i of six){
 for(let z of [-246,197])plate([162,233,z],Z,111,113,9,mid,23);
 tube([[-6,360,-215],[12,371,-182],[12,378,84],[18,365,159],[36,353,182]],5,ru);
 for(let z of [-155,0,131])box(11,371,z,20,19,8,iron,2)
+}
+}
 def('disa','Klapa DISA z siłownikiem','DISA',[369,116,20],[94,12],'Na zewnętrznej ścianie kolektora, powyżej przepustnicy.','Klapa przełącza połączenie między kanałami rezonansowymi. Przy niższych obrotach pomaga zwiększyć moment, przy wyższych ułatwia przepływ.','dolot przep');
 plate([303,253,2],X,139,74,24,ru,10);plate([318,256,2],X,122,56,22,bk,9);cyl([341,246,30],X,36,47,bk,32,5);cyl([365,246,30],X,32,6,mid,28,2);cyl([369,246,30],X,28,4,bk,28);
 for(let z of [-52,58])bolt([332,270,z],X,4);box(338,263,-48,32,25,48,mid,4);
@@ -2376,7 +2396,7 @@ function syncHigh(){
  let mesh=hp.key===key&&hp.enabled?hp.mesh:null;
  $('cad-download').hidden=!p?.cad;
  if(p?.cad){$('cad-download').href=p.cadPath;$('cad-download').textContent='STEP części';status.textContent='CAD B-Rep / STEP · teselacja '+String(p.cadDeflection).replace('.',',')+' mm';}
- else if(p?.key==='blok'||p?.key==='glowica')status.textContent='CAD: brak pliku siatki · poprzedni model';
+ else if(['blok','glowica','dekiel','dolot'].includes(p?.key))status.textContent='CAD: brak pliku siatki · poprzedni model';
  else if(!key)status.textContent=state.view==='dev'?'High Poly: dla części bez gotowej geometrii CAD':'';
  else if(!hp.enabled)status.textContent='High Poly: wyłączone';
  else if(hp.error)status.textContent='High Poly niedostępne: '+hp.error;

@@ -1,0 +1,45 @@
+{
+  "solid_count": 1,
+  "casting_faces": 444,
+  "volume_mm3": 2597947.9661881835,
+  "checks": {
+    "six gasket-port mouths": {
+      "residual_mm3": 0,
+      "probe_mm3": 74880.60967491398
+    },
+    "nine M7 mounting bores": {
+      "residual_mm3": 0,
+      "probe_mm3": 4397.224405376562
+    },
+    "throttle inlet": {
+      "residual_mm3": 0,
+      "probe_mm3": 63817.056527961606
+    },
+    "DISA aperture": {
+      "residual_mm3": 0,
+      "probe_mm3": 43629.82396404201
+    },
+    "runner plenum connection 227.5": {
+      "overlap_mm3": 84072.52113612913
+    },
+    "runner plenum connection 136.5": {
+      "overlap_mm3": 87045.98128162834
+    },
+    "runner plenum connection 45.5": {
+      "overlap_mm3": 86987.04388284957
+    },
+    "runner plenum connection -45.5": {
+      "overlap_mm3": 86938.57569693918
+    },
+    "runner plenum connection -136.5": {
+      "overlap_mm3": 86917.07720258893
+    },
+    "runner plenum connection -227.5": {
+      "overlap_mm3": 83938.23904794818
+    },
+    "six hollow curved runners": {
+      "residual_mm3": 0,
+      "probe_mm3": 4613360.557673236
+    }
+  }
+}
