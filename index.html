@@ -55,7 +55,7 @@ button,select,input { font: inherit; }
 </style>
 <div class="topbar">
 <label class="field"><span class="form-label">Widok</span><select class="form-select" id="m-view">
-<option value="bay">Pod maską</option><option value="model">Sam silnik</option><option value="front">Przód</option><option value="drive">Paski i rolki</option><option value="coolant">Chłodzenie i ATF</option><option value="induct">Droga powietrza</option><option value="inlet">Strona dolotu</option><option value="exhaust">Strona wydechu</option><option value="top">Góra</option><option value="base">Spód</option><option value="back">Tył</option><option value="inside">Wnętrze</option><option value="split">Rozstrzelony</option><option value="cycle">Cykl pracy</option>
+<option value="bay">Pod maską</option><option value="model">Sam silnik</option><option value="front">Przód</option><option value="drive">Paski i rolki</option><option value="coolant">Chłodzenie i ATF</option><option value="induct">Droga powietrza</option><option value="inlet">Strona dolotu</option><option value="exhaust">Strona wydechu</option><option value="top">Góra</option><option value="base">Spód</option><option value="back">Tył</option><option value="inside">Wnętrze</option><option value="bearings">Łożyskowanie wału</option><option value="split">Rozstrzelony</option><option value="cycle">Cykl pracy</option>
 </select></label>
 <label class="field"><span class="form-label" id="m-count">Indeks części</span><select id="m-part" class="form-select"><option value="">Wybierz część</option></select></label>
 </div>
@@ -198,7 +198,7 @@ function boltRing(c,w,r,count=6,s=4){circle(c,w,r,count,a=>bolt(a,w,s))}
 const pair=[-1,1],six=[0,1,2,3,4,5];
 const F=[0,8],T=[40,74],I=[73,21],E=[-72,20],U=[-30,-35],V=[46,26],B=[144,12];
 grp=0;
-def('blok','Blok silnika','Blok',[0,0,0],E,'Między głowicą a miską olejową, wzdłuż osi wału.','Aluminiowy odlew M54B30: sześć otwartych cylindrów Ø84 mm z żeliwnymi tulejami, płaszcz wodny, użebrowanie skrzyni korbowej, siedem gniazd podpór wału i obrobione powierzchnie montażowe. Kształt zrekonstruowano ze zdjęć odlewu 7502903, z asymetrycznymi żebrami, wnęką pompy i kołnierzem filtra oleju; bez skanu wymiary inne niż potwierdzone pozostają przybliżone.','glowica tlok1 wal lapy');
+def('blok','Blok silnika','Blok',[0,0,0],E,'Między głowicą a miską olejową, wzdłuż osi wału.','Aluminiowy odlew M54B30: sześć otwartych cylindrów Ø84 mm z żeliwnymi tulejami, płaszcz wodny, użebrowanie skrzyni korbowej, siedem gniazd podpór wału i obrobione powierzchnie montażowe. Układ odlewu porównano z rysunkiem katalogowym BMW 00047760; gniazda łożyskowania mają nominalnie Ø65 mm. Pokrywy, panewki i ich śruby można rozdzielić w atlasie. Bryła oraz położenia pozostałych detali są nadal przybliżone.','glowica tlok1 wal podpory panewki_gorne panewki_dolne sruby_podpor lapy');
 {
 // Upright block coordinates: X across the bores, Y up, Z towards timing drive.
 // Only per-block geometry: maintain the existing assembly datum and cylinder pitch.
@@ -226,7 +226,7 @@ function sheet(axis,lo,hi,bounds,f,m,step=4,edge=m){
  let A=Array.from({length:nv+1},(_,j)=>Array.from({length:nu+1},(_,i)=>{let u=u0+i*du,v=v0+j*dv;return[u,v,f(u,v)]}));
  for(let j=0;j<nv;j++){let i=0;while(i<nu){let a=A[j][i],b=A[j][i+1],c=A[j+1][i+1],d=A[j+1][i];if([a,b,c,d].every(q=>q[2]>=0)){let end=i+1;while(end<nu&&A[j][end+1][2]>=0&&A[j+1][end+1][2]>=0)end++;fill([a,A[j][end],A[j+1][end],d],[]);i=end}else{if([a,b,c,d].some(q=>q[2]>=0)){tri(a,b,c);tri(a,c,d)}i++}}}
 }
-// Plan-view outline and openings mapped from bare casting 7502903 (gallery 1, 5–7, 17–18).
+// Deck outline: previous reconstruction of casting 7502903, compared with ETK 00047760; no production dimensions.
 function deckOutline(x,z){
  let f=rr(x,z,0,0,50.5,280,8);
  for(let c of centres)f=Math.max(f,disk(x,z,0,c,55.8));
@@ -325,7 +325,7 @@ for(let s of pair){
    if(hi-lo>2)web(lo,hi,cz+b+slope*(lo-cy),cz+b+slope*(hi-cy),3.2,2.6)
   }
  }
- // The photographed block has three main grid rows, not continuous upper rails.
+ // ETK 00047760: visible side has tall water-jacket bays and a lower rectangular rib grid.
  rail(100,9,5,-237,188,0);rail(42,8,7,-238,276,2.8);
  rail(4,6,6,-231,275,2);rail(-22,5.5,5,-235,277,1.1);rail(-40,7,5,-281,283);
  for(let z of mains){
@@ -338,7 +338,8 @@ for(let s of pair){
   web(97,111,c,c,5,4);
  }
  if(s===1){
-  for(let [c,w] of [[130,41],[43,46],[-48,34],[-127,42]])hatch(72,c,w,44);
+  // ETK 00047760 shows open upper bays, not fine cross-hatching here.
+  // Retain distinct tall bay pillars and the lower grid; do not infer hidden-face details.
   // Rear of intake side: two real, opposite diagonals to the bellhousing ear.
   web(99,190,-145,-271,12,10,9);web(-36,42,-273,-154,12,10,8);
   
@@ -367,7 +368,7 @@ function sumpMask(x,z){
 sheet('Y',-47,-40,[-116,116,-300,300],sumpMask,al,3.5,cast);
 // Seven integral upper main-bearing saddles. Caps and crank are separate parts.
 for(let z of mains){
- let A=[],B=[],C=[],D=[],r=31.5,R=48;
+ let A=[],B=[],C=[],D=[],r=32.5,R=48;
  for(let i=0;i<=32;i++){let t=Math.PI*i/32,co=Math.cos(t),si=Math.sin(t);
   A.push(vertex([r*co,r*si,z-10]));B.push(vertex([R*co,R*si,z-10]));C.push(vertex([R*co,R*si,z+10]));D.push(vertex([r*co,r*si,z+10]))}
  strip(A,B,cast,false);strip(B,C,cast,false);strip(C,D,cast,false);strip(D,A,iron,false);
@@ -376,7 +377,7 @@ for(let z of mains){
   // Integrate the upper saddles with the side walls; open below crank centre.
   let p=[[s*43,5],[s*48,0],[s*91,4],[s*80,65],[s*61,73],[s*30,37]];
   let a=p.map(([x,y])=>vertex([x,y,z-8])),b=p.map(([x,y])=>vertex([x,y,z+8]));strip(a,b,cast);polygon(a,cast);polygon(b,cast);
-  ring([s*64,2,z],Y,10,5.5,11,al,24);
+  ring([s*64,5.5,z],Y,10,5.5,11,al,24);
  }
 }
 // Front face: full machined surface and recessed pump well (gallery 16).
@@ -432,6 +433,52 @@ function filterMask(y,z){
 }
 sheet('X',92,106,[18,120,190,280],filterMask,al,2.3,cast);
 sheet('X',85,92,[18,120,190,280],filterOutline,cast,3.5);
+
+// Catalog-led bearing assembly: ETK 00047760 (block/bolts), 00000976 (shells)
+// and BMW TIS 11 21. Nominal tunnel Ø65, journal Ø60; cap contour, fastener
+// spacing beyond the previous datum, flange outer radius and head shape estimated.
+function bearingArc(z,sign,profile,m,n=48){
+ const rows=profile.map(([dz,r])=>Array.from({length:n+1},(_,j)=>{
+  let a=Math.PI*j/n;return vertex([r*cos(a),sign*r*sin(a),z+dz])
+ }));
+ for(let k=0;k<rows.length;k++)strip(rows[k],rows[(k+1)%rows.length],m,false);
+ polygon(rows.map(row=>row[0]),m);polygon(rows.map(row=>row[n]).reverse(),m)
+}
+def('podpory','Pokrywy łożysk głównych (7 szt.)','Pokrywy podpór',[0,-205,0],[-45,-30],'Od spodu bloku, w siedmiu płaszczyznach podpór wału.','Każda pokrywa zamyka dolną połowę gniazda panewki; szósta podpora jest oporowa. Pokrywy stanowią część zespołu bloku, nie osobny numer katalogowy w rysunku 00047760. Zewnętrzny obrys jest przybliżony.','blok wal panewki_dolne sruby_podpor');
+for(let z of mains){
+ // Lower half of finished bearing tunnel. Two machined bolt lands with actual holes.
+ bearingArc(z,-1,[[-10,32.5],[-10,46],[-8,48],[8,48],[10,46],[10,32.5]],iron);
+ for(let side of pair){
+  sheet('Y',-31,0,[side*58-23,side*58+23,z-13,z+13],(x,q)=>{
+   return Math.min(rr(x,q,side*55,z,22,10,2.4),-disk(x,q,side*64,z,5.5))
+  },cast,1.3,iron);
+  ring([side*64,-31,z],Y,9,5.5,2,al,32);
+ }
+}
+for(let sign of [1,-1]){
+ let upper=sign===1;
+ def(upper?'panewki_gorne':'panewki_dolne',upper?'Panewki główne górne (7 szt.)':'Panewki główne dolne (7 szt.)',upper?'Panewki górne':'Panewki dolne',[0,upper?-45:-135,0],upper?[45,38]:[-45,-30],'W gniazdach '+(upper?'bloku':'pokryw')+', dookoła czopów głównych wału.','Nominalnie Ø60 mm czop i Ø65 mm gniazdo. Na szóstej podporze znajdują się półpanewki prowadzące oporowo. '+(upper?'Górna półpanewka ma rowek olejowy.':'Dolna półpanewka podpiera czop.')+' Wymiary rowka i kołnierza pokazano schematycznie.','blok wal podpory '+(upper?'panewki_dolne':'panewki_gorne'));
+ for(let i=0;i<7;i++){
+  let z=mains[i],a=10,r=30.025,R=32.5;
+  // Central oil groove on upper shell; interface nominal, not a machining tolerance.
+  let profile=[[-a,R],[a,R],[a,r]];
+  if(upper)profile.push([1.5,r],[1.5,31],[-1.5,31],[-1.5,r]);
+  profile.push([-a,r]);bearingArc(z,sign,profile,st,56);
+  if(i===5)for(let end of pair){
+   // Flanged thrust shell: 25 mm nominal overall width, flange contour schematic.
+   let lo=end<0?-12.5:10,hi=end<0?-10:12.5;
+   bearingArc(z,sign,[[lo,r],[lo,37],[hi,37],[hi,r]],ed,56)
+  }
+ }
+}
+def('sruby_podpor','Śruby pokryw łożysk M10×92 (14 szt.)','Śruby podpór',[0,-295,0],[-45,-35],'Po dwie śruby na podporę; wkręcane od strony miski.','Śruby sześciokątne widoczne na rysunku bloku w pozycji 2. Numer BMW 11 11 1 740 345: M10×92. Długość trzpienia 92 mm i nominalna średnica 10 mm; łeb i długość nagwintowania pokazano orientacyjnie.','blok podpory wal');
+for(let z of mains)for(let side of pair){
+ let x=side*64;
+ cyl([x,15,z],Y,5,92,st,24,.4);
+ cyl([x,-32.3,z],Y,9,2.6,st,24,.3);
+ cyl([x,-36.8,z],Y,8.5,6.4,ed,6,.45);
+}
+
 }
 def('glowica','Głowica cylindrów','Głowica',[0,142,0],E,'Nad blokiem, pod pokrywą zaworów.','Zamyka komory spalania. Mieszczą się w niej kanały dolotowe i wydechowe, zawory, świece i łożyskowanie wałków.','uszcz zawory walki');
 for(let [y,w,h,m] of [[221,188,15,al],[259,176,68,cast],[299,195,18,al],[311,209,9,ed]])box(0,y,8,w,h,579,m,10);
@@ -485,7 +532,7 @@ function pivot(fn){part.dyn=fn}
 function spin(a,x=0,y=0,z=0){return [cos(a),sin(a),x,y,z]}
 function spinCenter(a,x,y){let c=cos(a),s=sin(a);return [c,s,x-x*c+y*s,y-x*s-y*c,0]}
 function pin(i,a){let t=ph(i,a)*R,x=44.8*sin(t),y=44.8*cos(t);return [x,y,y+sqrt(135*135-x*x)]}
-def('wal','Wał korbowy','Wał korbowy',[0,-170,0],I,'W dolnej części bloku, w osi koła pasowego.','Odbiera siłę od sześciu korbowodów. Promień wykorbienia 44,8 mm daje 89,6 mm skoku tłoka. Dwa obroty wału to pełny cykl.','korba1 tlok1 tarcza');
+def('wal','Wał korbowy','Wał korbowy',[0,-170,0],I,'W dolnej części bloku, w osi koła pasowego.','Odbiera siłę od sześciu korbowodów. Promień wykorbienia 44,8 mm daje 89,6 mm skoku tłoka. Dwa obroty wału to pełny cykl.','korba1 tlok1 tarcza panewki_gorne panewki_dolne podpory');
 pivot(a=>spin(-a*R));
 for(let i=0;i<7;i++){let z=273-i*91;cyl([0,0,z],Z,30,31,st,28,2);for(let t of pair)cyl([0,0,z+t*14],Z,32,3,ed,24)}
 for(let i of six){
@@ -1216,11 +1263,13 @@ const palette=[
 const systems={
  drive:new Set('alt wsp ac kolo pompa tlumik pas acpas nap rolka napac'.split(' ')),
  coolant:new Set('pompa kolo went termo chlodnica tunel zbiornik gorny dolny cztemp termonat plytaat atf poziomplyn'.split(' ')),
- induct:new Set('kanal airbox klapafil wkladpow maf guma przep icv disa dolot'.split(' '))
+ induct:new Set('kanal airbox klapafil wkladpow maf guma przep icv disa dolot'.split(' ')),
+ bearings:new Set('blok panewki_gorne wal panewki_dolne podpory sruby_podpor'.split(' '))
 };
-const presets={bay:[0,68],drive:[0,0],coolant:[148,20],induct:[64,44],model:[30,44],front:[0,2],inlet:[91,14],exhaust:[-92,12],top:[0,90],back:[180,9],base:[-25,-75],inside:[72,17],split:[47,17],cycle:[84,8]};
+const presets={bay:[0,68],drive:[0,0],coolant:[148,20],induct:[64,44],model:[30,44],front:[0,2],inlet:[91,14],exhaust:[-92,12],top:[0,90],back:[180,9],base:[-25,-75],inside:[72,17],bearings:[48,18],split:[47,17],cycle:[84,8]};
+const bearingExplode={blok:0,panewki_gorne:-165,wal:-320,panewki_dolne:-500,podpory:-585,sruby_podpor:-750};
 let state={lock:false,persp:true,view:'bay',yaw:0,pitch:68,angle:0,sel:'',explode:0,hidden:new Set(),fan:true,solo:false,labels:true,zoom:1,px:0,py:0,cyl:0};
-const cycling=()=>state.view==='cycle',internal=new Set(['wal','walki','lancuch','zawory','swiece','tarcza','vanos','cewki']);
+const cycling=()=>state.view==='cycle',internal=new Set(['wal','walki','lancuch','zawory','swiece','tarcza','vanos','cewki','podpory','panewki_gorne','panewki_dolne','sruby_podpor']);
 function shown(p){
  if(state.solo)return p.key===state.sel;
  if(state.hidden.has(p.key))return false;
@@ -1236,14 +1285,14 @@ function raster(w,h,quick=false,dark=false,rgba){
  depth.fill(-1e7);ids.fill(0);pixels=rgba||new Uint8ClampedArray(size*4);pixels.fill(0);
  let a=state.yaw*R,b=state.pitch*R,ca=cos(a),sa=sin(a),sb=sin(b),cb=cos(b);
  let lx=1e6,rx=-lx,ty=lx,dy=rx,ex=state.solo?0:state.explode;
- let lean=state.solo?!!(byKey[state.sel]?.grp===9||['oslonalistwy','miska','olej','pokfil','wkladol','lapy','czolej','filtr','odma','dolot','disa','ekran','kat','wydech0','wydech1','lambda','bagnet','guma','icv','przep','nap','rolka','napac','termo','pas','acpas','alt','wsp','ac','rozrusznik','listwa','wtrysk'].includes(state.sel)):!cycling()&&state.view!=='inside'&&state.view!=='split';
+ let lean=state.solo?!!(byKey[state.sel]?.grp===9||['oslonalistwy','miska','olej','pokfil','wkladol','lapy','czolej','filtr','odma','dolot','disa','ekran','kat','wydech0','wydech1','lambda','bagnet','guma','icv','przep','nap','rolka','napac','termo','pas','acpas','alt','wsp','ac','rozrusznik','listwa','wtrysk'].includes(state.sel)):!cycling()&&state.view!=='inside'&&state.view!=='split'&&state.view!=='bearings';
  let photo=state.persp&&!state.solo&&['bay','model','induct','coolant'].includes(state.view);
  let bay=state.view==='bay',focal=bay?1700:1840;
  let frameY=bay?176:108,frameZ=bay?84:60;
  let fl=1e6,fr=-fl,ft=fl,fb=fr;
  frame=pieces.filter(shown);
  for(let p of frame){
- let v=p.xyz,q=p.out,tf=p.dyn?p.dyn(state.angle):null,dx=p.dir[0]*ex,hy=p.dir[1]*ex,dz=p.dir[2]*ex;
+ let v=p.xyz,q=p.out,tf=p.dyn?p.dyn(state.angle):null,dx=(state.view==='bearings'?0:p.dir[0])*ex,hy=(state.view==='bearings'?bearingExplode[p.key]??0:p.dir[1])*ex,dz=(state.view==='bearings'?0:p.dir[2])*ex;
  for(let k=0;k<v.length;k+=3){
  let x=v[k],y=v[k+1],z=v[k+2]+dz;
  if(tf){let x0=x;x=tf[0]*x0-tf[1]*y+tf[2];y=tf[1]*x0+tf[0]*y+tf[3]}
@@ -1357,7 +1406,8 @@ const lists={
  back:'tarcza rozrusznik dolot wydech1 miska kat korek oslona',
  base:'miska ac wsp kat guma dolot tarcza rozrusznik',
  top:'korek oslona vanos pokfil dolot guma wydech0 bagnet',
- inside:'wal walki lancuch zawory tlok1 cewki tarcza swiece korba6 vanos',
+ inside:'wal walki lancuch zawory tlok1 cewki tarcza swiece korba6 vanos podpory panewki_gorne panewki_dolne sruby_podpor',
+ bearings:'blok panewki_gorne wal panewki_dolne podpory sruby_podpor',
  split:'oslona wal miska glowica dolot vanos filtr blok termo pokrywa guma kat'
 };
 function anchors(){
@@ -1521,15 +1571,19 @@ const specs={
  tlok:'MAHLE 083 13 00 · wysokość 48,3 mm · od osi sworznia do denka 28,32 mm · sworzeń Ø 22 × 56 mm',
  wal:'BMW TIS · skok 89,6 mm · sześć wykorbień · siedem podpór',
  korba:'Rozstaw osi 135 mm · sworzeń Ø 22 mm',
- blok:'BMW TIS · 6 cylindrów · Ø84 mm · odlew rekonstruowany ze zdjęć (wymiary poza średnicą orientacyjne)'
+ blok:'BMW ETK 00047760 (11 11 7 502 918) · TIS Ø84 mm × 6 · średnica tunelu łożysk Ø65 mm · obrys odlewu przybliżony',
+ podpory:'BMW TIS 11 21 · 7 pokryw · nr 6 oporowa · gniazdo Ø65 mm; obrys szacowany',
+ panewki_gorne:'ETK 00000976 poz. 2/4 · czop Ø60 mm · gniazdo Ø65 mm; kołnierz i rowek schematyczne',
+ panewki_dolne:'ETK 00000976 poz. 3/5 · czop Ø60 mm · gniazdo Ø65 mm; kołnierz schematyczny',
+ sruby_podpor:'BMW 11 11 1 740 345 · M10×92 · 14 sztuk jako 7 par'
 };
 function sync(){
  let p=byKey[state.sel],c=cycling(),s=state.solo;
  view.value=state.view;index.value=state.sel;
  $('bay').textContent=state.view==='bay'&&!s?'Sam silnik':'Pod maską';
  for(let [id,m] of [['run','cycle'],['in','inside'],['ex','split']])pressed(id,state.view===m&&!s);
- $('cycle').hidden=!c;$('gapbox').hidden=state.view!=='split'||s;
- $('fan-wrap').hidden=c||['inside','drive','induct'].includes(state.view)||s;
+ $('cycle').hidden=!c;$('gapbox').hidden=!['split','bearings'].includes(state.view)||s;
+ $('fan-wrap').hidden=c||['inside','drive','induct','bearings'].includes(state.view)||s;
  $('persp-wrap').hidden=s||!['bay','model','induct','coolant'].includes(state.view);$('persp').checked=state.persp;
  $('labels-wrap').hidden=c||s;
  $('fan').checked=state.fan&&!state.hidden.has('went');$('labels').checked=state.labels;
@@ -1553,7 +1607,7 @@ function sync(){
 }
 function mode(k){
  pause();state.view=k;setPose(presets[k]);state.solo=false;state.sel='';state.hidden.clear();state.fan=k==='bay'||k==='coolant';
- state.explode=k==='split'?.74:0;
+ state.explode=k==='bearings'?.85:k==='split'?.74:0;
  if(k==='cycle'){state.angle=0;state.cyl=0;pause()}
  sync();request()
 }
