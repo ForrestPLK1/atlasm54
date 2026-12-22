@@ -38,6 +38,11 @@ button,select,input { font: inherit; }
 #atlas-m54 .arow{display:flex;align-items:center;gap:calc(.5 * var(--unit));flex-wrap:wrap}
 #atlas-m54 .topbar{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1.8fr);gap:calc(.6 * var(--unit))}
 #atlas-m54 .field{min-width:0;display:grid;gap:calc(.25 * var(--unit))}
+#atlas-m54 .dev-tools{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:calc(.65 * var(--unit));border-color:var(--pin)}
+#atlas-m54 .dev-tools .arow{justify-content:flex-end}
+#atlas-m54 .dev-status{grid-column:1/-1;display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px}
+#atlas-m54 #m-dev[aria-pressed=true]{background:light-dark(#e4efff,#203858);color:var(--pin);font-weight:600}
+@container(max-width:600px){#atlas-m54 .dev-tools{grid-template-columns:minmax(0,1fr)}#atlas-m54 .dev-tools .arow{justify-content:flex-start}}
 #atlas-m54 .scene{position:relative;min-width:0;touch-action:none;user-select:none;isolation:isolate}
 #atlas-m54 canvas{display:block;width:100%;height:clamp(280px,69cqw,615px);touch-action:none;cursor:grab}
 #atlas-m54 .scene.moving canvas{cursor:grabbing}
@@ -55,20 +60,26 @@ button,select,input { font: inherit; }
 </style>
 <div class="topbar">
 <label class="field"><span class="form-label">Widok</span><select class="form-select" id="m-view">
-<option value="bay">Pod maską</option><option value="model">Sam silnik</option><option value="front">Przód</option><option value="drive">Paski i rolki</option><option value="coolant">Chłodzenie i ATF</option><option value="induct">Droga powietrza</option><option value="inlet">Strona dolotu</option><option value="exhaust">Strona wydechu</option><option value="top">Góra</option><option value="base">Spód</option><option value="back">Tył</option><option value="inside">Wnętrze</option><option value="bearings">Łożyskowanie wału</option><option value="split">Rozstrzelony</option><option value="cycle">Cykl pracy</option>
+<option value="bay">Pod maską</option><option value="model">Sam silnik</option><option value="front">Przód</option><option value="drive">Paski i rolki</option><option value="coolant">Chłodzenie i ATF</option><option value="induct">Droga powietrza</option><option value="inlet">Strona dolotu</option><option value="exhaust">Strona wydechu</option><option value="top">Góra</option><option value="base">Spód</option><option value="back">Tył</option><option value="inside">Wnętrze</option><option value="bearings">Łożyskowanie wału</option><option value="split">Rozstrzelony</option><option value="cycle">Cykl pracy</option><option value="dev">DEV · pojedyncza część</option>
 </select></label>
-<label class="field"><span class="form-label" id="m-count">Indeks części</span><select id="m-part" class="form-select"><option value="">Wybierz część</option></select></label>
+<label class="field"><span class="form-label" id="m-count">Indeks części</span><select id="m-part" class="form-select" aria-labelledby="m-count"><option value="">Wybierz część</option></select></label>
 </div>
 <div class="arow" id="m-bar">
 <button class="btn" id="m-bay" type="button">Sam silnik</button>
 <button class="btn" id="m-in" type="button" aria-pressed="false">Wnętrze</button>
 <button class="btn" id="m-ex" type="button" aria-pressed="false">Rozsuń</button>
 <button class="btn" id="m-run" type="button" aria-pressed="false">Cykl pracy</button>
+<button class="btn" id="m-dev" type="button" aria-pressed="false" aria-controls="m-dev-tools">DEV · części</button>
 <div class="fill"></div>
 <button class="btn btn-ghost" id="m-minus" type="button" aria-label="Oddal" data-tooltip="Oddal">−</button>
 <button class="btn btn-ghost" id="m-fit" type="button" aria-label="Przywróć widok pod maską" data-tooltip="Przywróć widok początkowy">Od nowa</button>
 <button class="btn btn-ghost" id="m-plus" type="button" aria-label="Przybliż" data-tooltip="Przybliż">+</button>
 </div>
+<section class="dev-tools card" id="m-dev-tools" aria-label="Menu deweloperskie części" hidden>
+<label class="field" for="m-dev-search"><span class="form-label">Szukaj części lub ID</span><input id="m-dev-search" class="form-select" type="search" placeholder="np. blok, termostat, pompa…" autocomplete="off"></label>
+<div class="arow"><button type="button" class="btn" id="m-dev-prev">← Poprzednia</button><button type="button" class="btn" id="m-dev-next">Następna →</button></div>
+<div class="dev-status text-small"><span id="m-dev-results" aria-live="polite"></span><span class="text-muted tabular-nums" id="m-dev-meta"></span></div>
+</section>
 <div class="scene" id="m-stage">
 <canvas id="m-canvas" role="img" aria-label="Obrotowy model BMW M54B30. Wybierz część z indeksu lub bezpośrednio na modelu."></canvas>
 
@@ -1266,7 +1277,7 @@ const systems={
  induct:new Set('kanal airbox klapafil wkladpow maf guma przep icv disa dolot'.split(' ')),
  bearings:new Set('blok panewki_gorne wal panewki_dolne podpory sruby_podpor'.split(' '))
 };
-const presets={bay:[0,68],drive:[0,0],coolant:[148,20],induct:[64,44],model:[30,44],front:[0,2],inlet:[91,14],exhaust:[-92,12],top:[0,90],back:[180,9],base:[-25,-75],inside:[72,17],bearings:[48,18],split:[47,17],cycle:[84,8]};
+const presets={bay:[0,68],drive:[0,0],coolant:[148,20],induct:[64,44],model:[30,44],front:[0,2],inlet:[91,14],exhaust:[-92,12],top:[0,90],back:[180,9],base:[-25,-75],inside:[72,17],bearings:[48,18],split:[47,17],cycle:[84,8],dev:[40,30]};
 const bearingExplode={blok:0,panewki_gorne:-165,wal:-320,panewki_dolne:-500,podpory:-585,sruby_podpor:-750};
 let state={lock:false,persp:true,view:'bay',yaw:0,pitch:68,angle:0,sel:'',explode:0,hidden:new Set(),fan:true,solo:false,labels:true,zoom:1,px:0,py:0,cyl:0};
 const cycling=()=>state.view==='cycle',internal=new Set(['wal','walki','lancuch','zawory','swiece','tarcza','vanos','cewki','podpory','panewki_gorne','panewki_dolne','sruby_podpor']);
@@ -1513,11 +1524,36 @@ function request(quick=false){
 
 const view=$('view'),index=$('part'),selCyl=[],intro='Obrót przeciągnięciem · zoom kółkiem lub dwoma palcami';
 const button=(caption,fn)=>{let b=document.createElement('button');b.type='button';b.className='btn';b.textContent=caption;b.onclick=fn;return b};
-groups.forEach((g,j)=>{
- let tag=document.createElement('optgroup');tag.label=g;
- for(let p of pieces.filter(p=>p.grp===j)){let opt=document.createElement('option');opt.value=p.key;opt.textContent=p.name;tag.appendChild(opt)}
- index.appendChild(tag)
-});
+let devReturnView='model',lastDevKey='',devMatches=pieces.slice();
+const developing=()=>state.view==='dev';
+function foldSearch(text){return String(text).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ł/g,'l')}
+function fillIndex(items=pieces){
+ let empty=document.createElement('option');empty.value='';empty.textContent='Wybierz część';index.replaceChildren(empty);
+ groups.forEach((g,j)=>{
+  let parts=items.filter(p=>p.grp===j);if(!parts.length)return;
+  let tag=document.createElement('optgroup');tag.label=g;
+  for(let p of parts){let opt=document.createElement('option');opt.value=p.key;opt.textContent=p.name;tag.appendChild(opt)}
+  index.appendChild(tag)
+ });
+ index.value=state.sel;
+}
+function filterDev(){
+ const words=foldSearch($('dev-search').value).trim().split(/\s+/).filter(Boolean);
+ devMatches=pieces.filter(p=>{const hay=foldSearch([p.key,p.name,p.short,groups[p.grp]].join(' '));return words.every(w=>hay.includes(w))});
+ fillIndex(devMatches);sync();
+}
+function selectDev(k){
+ const p=byKey[k];if(!p){sync();return}
+ if(!devMatches.includes(p)){$('dev-search').value='';devMatches=pieces.slice();fillIndex(devMatches)}
+ pause();state.sel=p.key;lastDevKey=p.key;state.solo=true;state.hidden.clear();state.explode=0;state.angle=0;setPose(p.view);sync();request();
+}
+function stepDev(dir){
+ if(!devMatches.length)return;
+ let i=devMatches.findIndex(p=>p.key===state.sel);
+ let next=i<0?(dir>0?0:devMatches.length-1):(i+dir+devMatches.length)%devMatches.length;
+ selectDev(devMatches[next].key);
+}
+fillIndex();
 $('count').textContent='Indeks elementów ('+pieces.length+')';
 fire.forEach(n=>{let b=button(n,()=>{state.cyl=n-1;syncCycle();request(playing)});b.setAttribute('aria-label','Cylinder '+n);$('cyls').appendChild(b);selCyl[n-1]=b});
 function pressed(id,yes){$(id).setAttribute('aria-pressed',String(yes))}
@@ -1578,8 +1614,20 @@ const specs={
  sruby_podpor:'BMW 11 11 1 740 345 · M10×92 · 14 sztuk jako 7 par'
 };
 function sync(){
- let p=byKey[state.sel],c=cycling(),s=state.solo;
+ let p=byKey[state.sel],c=cycling(),s=state.solo,d=developing();
  view.value=state.view;index.value=state.sel;
+ pressed('dev',d);$('dev').textContent=d?'Zamknij DEV':'DEV · części';$('dev-tools').hidden=!d;
+ $('count').textContent=d?'Część do podglądu ('+devMatches.length+' / '+pieces.length+')':'Indeks elementów ('+pieces.length+')';
+ $('fit').textContent=d?'Dopasuj część':'Od nowa';
+ $('fit').setAttribute('aria-label',d?'Dopasuj kamerę do części':'Przywróć widok pod maską');
+ $('fit').dataset.tooltip=d?'Przywróć kamerę części':'Przywróć widok początkowy';
+ if(d){
+  let i=devMatches.findIndex(q=>q.key===state.sel);
+  $('dev-results').textContent=devMatches.length?(i>=0?'Pozycja '+(i+1)+' z '+devMatches.length:'Wybierz część z '+devMatches.length+' wyników'):'Brak pasujących części';
+  $('dev-prev').disabled=$('dev-next').disabled=!devMatches.length;
+  $('dev-meta').textContent=p?'ID: '+p.key+' · '+p.mat.length.toLocaleString('pl-PL')+' trójkątów':'';
+ }
+ $('close').hidden=d;$('solo').hidden=d;
  $('bay').textContent=state.view==='bay'&&!s?'Sam silnik':'Pod maską';
  for(let [id,m] of [['run','cycle'],['in','inside'],['ex','split']])pressed(id,state.view===m&&!s);
  $('cycle').hidden=!c;$('gapbox').hidden=!['split','bearings'].includes(state.view)||s;
@@ -1606,12 +1654,20 @@ function sync(){
  }
 }
 function mode(k){
- pause();state.view=k;setPose(presets[k]);state.solo=false;state.sel='';state.hidden.clear();state.fan=k==='bay'||k==='coolant';
+ if(k==='dev'){
+  if(!developing())devReturnView=state.view;
+  let initial=byKey[state.sel]?.key||lastDevKey||pieces[0]?.key;
+  state.view='dev';state.back=null;$('dev-search').value='';devMatches=pieces.slice();fillIndex(devMatches);
+  selectDev(initial);return;
+ }
+ if(developing()){$('dev-search').value='';devMatches=pieces.slice();fillIndex()}
+ pause();state.view=k;state.back=null;setPose(presets[k]);state.solo=false;state.sel='';state.hidden.clear();state.fan=k==='bay'||k==='coolant';
  state.explode=k==='bearings'?.85:k==='split'?.74:0;
  if(k==='cycle'){state.angle=0;state.cyl=0;pause()}
  sync();request()
 }
 function choose(k,orientPart=false){
+ if(developing()){selectDev(k);return}
  if(!k){if(state.solo&&state.back){restoreCamera()}if(state.lock)adjust();state.sel='';state.solo=false;sync();request();return}
  let p=byKey[k];if(!p)return;
  if(state.lock&&state.sel!==k)adjust();
@@ -1638,7 +1694,11 @@ function choose(k,orientPart=false){
 }
 view.onchange=()=>mode(view.value);
 index.onchange=()=>choose(index.value,true);
-$('fit').onclick=()=>{state.persp=true;state.labels=true;state.angle=0;mode('bay')};
+$('dev').onclick=()=>mode(developing()?devReturnView:'dev');
+$('dev-search').oninput=filterDev;
+$('dev-search').onkeydown=e=>{if(e.key==='Enter'&&developing()){e.preventDefault();if(devMatches.length)selectDev(devMatches[0].key)}};
+$('dev-prev').onclick=()=>stepDev(-1);$('dev-next').onclick=()=>stepDev(1);
+$('fit').onclick=()=>{if(developing()){setPose(byKey[state.sel].view);sync();request();return}state.persp=true;state.labels=true;state.angle=0;mode('bay')};
 $('run').onclick=()=>mode(cycling()?'model':'cycle');
 $('bay').onclick=()=>mode(state.view==='bay'&&!state.solo?'model':'bay');
 $('in').onclick=()=>mode(state.view==='inside'?'model':'inside');
@@ -1718,7 +1778,7 @@ function release(e){
 }
 cn.onpointerup=cn.onpointercancel=cn.onlostpointercapture=release;
 cn.onpointerleave=()=>{$('hover').textContent=state.solo?'Widok pojedynczej części':intro};
-root.addEventListener('keydown',e=>{if(e.key==='Escape'){if(state.solo||state.sel)choose('');else mode('model')}});
+root.addEventListener('keydown',e=>{if(e.key==='Escape'){if(developing()){mode(devReturnView);return}if(state.solo||state.sel)choose('');else mode('model')}});
 paint();sync();draw();
 if(typeof ResizeObserver!=='undefined')new ResizeObserver(()=>request()).observe(sc);
 else win.addEventListener('resize',()=>request());
