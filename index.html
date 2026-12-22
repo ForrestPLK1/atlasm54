@@ -77,7 +77,7 @@ button,select,input { font: inherit; }
 </div>
 <section class="dev-tools card" id="m-dev-tools" aria-label="Menu deweloperskie części" hidden>
 <label class="field" for="m-dev-search"><span class="form-label">Szukaj części lub ID</span><input id="m-dev-search" class="form-select" type="search" placeholder="np. blok, termostat, pompa…" autocomplete="off"></label>
-<div class="arow"><button type="button" class="btn" id="m-high-poly" aria-pressed="false" title="Szczegółowa siatka wybranej części">High Poly</button><button type="button" class="btn" id="m-dev-prev">← Poprzednia</button><button type="button" class="btn" id="m-dev-next">Następna →</button></div>
+<div class="arow"><button type="button" class="btn" id="m-high-poly" aria-pressed="false" title="Szczegółowa siatka wybranej części">High Poly</button><a class="btn" id="m-cad-download" href="assets/M54B30-block.step.zip" download hidden>STEP bloku</a><button type="button" class="btn" id="m-dev-prev">← Poprzednia</button><button type="button" class="btn" id="m-dev-next">Następna →</button></div>
 <div class="dev-status text-small"><span id="m-dev-results" aria-live="polite"></span><span id="m-high-status" role="status" class="text-muted"></span><span class="text-muted tabular-nums" id="m-dev-meta"></span></div>
 </section>
 <div class="scene" id="m-stage">
@@ -93,6 +93,7 @@ button,select,input { font: inherit; }
 <label class="form-check" id="m-fan-wrap"><input type="checkbox" class="form-check-input" id="m-fan">Wentylator wiskotyczny</label>
 <div class="fill"></div>
 <button type="button" class="btn btn-ghost" id="m-undo" hidden>Pokaż ukryte</button>
+<span id="m-renderer" class="text-small text-muted" role="status">WebGL2</span>
 <span id="m-zoom" class="text-small text-muted tabular-nums">100%</span>
 </div>
 <div id="m-info" class="details card" hidden>
@@ -113,9 +114,11 @@ button,select,input { font: inherit; }
 </div>
 <div class="status hint text-small" id="m-foot"><span id="m-hover">Obrót przeciągnięciem · zoom kółkiem lub dwoma palcami</span><span>R6 · 2979 cm³ · 231 KM</span></div>
 </div>
+<script src="assets/block-cad-packed.js"></script>
 <script>
-(()=>{
+(async()=>{
 "use strict";
+await globalThis.ATLAS_CAD_READY;
 const TAU=Math.PI*2, R=Math.PI/180, {sin,cos,sqrt,abs,min,max,round}=Math;
 const axes=[[1,0,0],[0,1,0],[0,0,1]],X=axes[0],Y=axes[1],Z=axes[2];
 const add=(a,b)=>a.map((x,i)=>x+b[i]),mul=(a,n)=>a.map(x=>x*n),sub=(a,b)=>add(a,mul(b,-1)),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],lengthOf=a=>Math.hypot(...a),unit=a=>mul(a,1/(lengthOf(a)||1)),clamp=(n,a,b)=>min(b,max(a,n)),mix=(a,b,t)=>add(a,mul(sub(b,a),t));
@@ -209,6 +212,26 @@ function boltRing(c,w,r,count=6,s=4){circle(c,w,r,count,a=>bolt(a,w,s))}
 const pair=[-1,1],six=[0,1,2,3,4,5];
 const F=[0,8],T=[40,74],I=[73,21],E=[-72,20],U=[-30,-35],V=[46,26],B=[144,12];
 grp=0;
+// Exact CAD source lives in cad/block_m54.py and the STEP archive.
+function loadCADBlock(p){
+ const d=globalThis.ATLAS_CAD_BLOCK;
+ if(!d)return false;
+ try{
+  if(d.format!=='atlas-cad-v1'||d.units!=='mm')throw Error('CAD format');
+  function decode(data,Type,n){
+   if(data instanceof Type){if(data.length!==n)throw Error('CAD length');return data}
+   const b=atob(data),a=new Uint8Array(b.length);
+   for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);
+   const v=new Type(a.buffer);if(v.length!==n)throw Error('CAD length');return v;
+  }
+  const pos=decode(d.xyz,Int16Array,d.vertexCount*3),nor=decode(d.normal,Int16Array,d.vertexCount*3);
+  const tri=decode(d.tri,Uint32Array,d.triangleCount*3),mat=decode(d.mat,Uint8Array,d.triangleCount);
+  if(tri.some(i=>i>=d.vertexCount)||mat.some(i=>i>=16))throw Error('CAD indices');
+  p.xyz=Float32Array.from(pos,v=>v*d.positionScale);p.normal=Float32Array.from(nor,v=>v*d.normalScale);p.tri=tri;p.mat=mat;p.cad=true;
+  p.note='Rekonstrukcja odlewu M54B30 w geometrii CAD (Open CASCADE): jedna bryła aluminiowa i sześć prawdziwych tulei Ø84, otwory, płaszcz wodny, żebra i siedem gniazd podpór wału. Teselacja na potrzeby WebGL2; oryginalna geometria B-Rep w STEP. Obrys i niepotwierdzone wymiary są przybliżone — model nie jest dokumentacją produkcyjną.';
+  return true;
+ }catch(e){console.warn('AtlasM54: brak prawidłowej siatki CAD bloku',e);return false}
+}
 def('blok','Blok silnika','Blok',[0,0,0],E,'Między głowicą a miską olejową, wzdłuż osi wału.','Aluminiowy odlew M54B30: sześć otwartych cylindrów Ø84 mm z żeliwnymi tulejami, płaszcz wodny, użebrowanie skrzyni korbowej, siedem gniazd podpór wału i obrobione powierzchnie montażowe. Układ odlewu porównano z rysunkiem katalogowym BMW 00047760; gniazda łożyskowania mają nominalnie Ø65 mm. Pokrywy, panewki i ich śruby można rozdzielić w atlasie. Bryła oraz położenia pozostałych detali są nadal przybliżone.','glowica tlok1 wal podpory panewki_gorne panewki_dolne sruby_podpor lapy');
 {
 // Upright block coordinates: X across the bores, Y up, Z towards timing drive.
@@ -237,6 +260,8 @@ function sheet(axis,lo,hi,bounds,f,m,step=4,edge=m){
  let A=Array.from({length:nv+1},(_,j)=>Array.from({length:nu+1},(_,i)=>{let u=u0+i*du,v=v0+j*dv;return[u,v,f(u,v)]}));
  for(let j=0;j<nv;j++){let i=0;while(i<nu){let a=A[j][i],b=A[j][i+1],c=A[j+1][i+1],d=A[j+1][i];if([a,b,c,d].every(q=>q[2]>=0)){let end=i+1;while(end<nu&&A[j][end+1][2]>=0&&A[j+1][end+1][2]>=0)end++;fill([a,A[j][end],A[j+1][end],d],[]);i=end}else{if([a,b,c,d].some(q=>q[2]>=0)){tri(a,b,c);tri(a,c,d)}i++}}}
 }
+const CAD=loadCADBlock(part);
+if(!CAD){
 // Deck outline: previous reconstruction of casting 7502903, compared with ETK 00047760; no production dimensions.
 function deckOutline(x,z){
  let f=rr(x,z,0,0,50.5,280,8);
@@ -444,6 +469,8 @@ function filterMask(y,z){
 }
 sheet('X',92,106,[18,120,190,280],filterMask,al,2.3,cast);
 sheet('X',85,92,[18,120,190,280],filterOutline,cast,3.5);
+
+} // Legacy fallback only if the generated CAD asset is missing.
 
 // Catalog-led bearing assembly: ETK 00047760 (block/bolts), 00000976 (shells)
 // and BMW TIS 11 21. Nominal tunnel Ø65, journal Ø60; cap contour, fastener
@@ -1673,7 +1700,7 @@ function renderingMesh(p,quick){
 }
 let frontIDs,blockers=[],pixels,depth,ids,behind,saved,curtain=0,W=0,H=0,frame=[],span=1,sceneX=0,sceneY=0;
 function raster(w,h,quick=false,dark=false,rgba){
- W=w;H=h;let size=w*h;if(!depth||depth.length!==size){depth=new Float32Array(size);ids=new Uint8Array(size)}
+ W=w;H=h;let size=w*h;if(!depth||depth.length!==size)depth=new Float32Array(size);if(!ids||ids.length!==size)ids=new Uint8Array(size)
  depth.fill(-1e7);ids.fill(0);pixels=rgba||new Uint8ClampedArray(size*4);pixels.fill(0);
  let a=state.yaw*R,b=state.pitch*R,ca=cos(a),sa=sin(a),sb=sin(b),cb=cos(b);
  let lx=1e6,rx=-lx,ty=lx,dy=rx,ex=state.solo?0:state.explode;
@@ -1840,14 +1867,14 @@ const lists={
 };
 function anchors(){
  let info=Array.from({length:pieces.length+1},()=>({x:0,y:0,n:0,d:1e12,px:0,py:0}));
- let delta=max(1,Math.floor(ratio));
+ let sx=W/artW,sy=H/artH,delta=max(1,Math.floor(min(sx,sy)));
  for(let y=0;y<H;y+=delta)for(let x=0,j=y*W;x<W;x+=delta,j+=delta){
  let v=ids[j];if(!v)continue;let z=info[v];z.x+=x;z.y+=y;z.n++
  }
  for(let z of info){if(z.n){z.x/=z.n;z.y/=z.n}}
  for(let y=0;y<H;y+=delta)for(let x=0,j=y*W;x<W;x+=delta,j+=delta){
  let v=ids[j];if(!v)continue;let z=info[v],d=(x-z.x)**2+(y-z.y)**2;
- if(z.d>d){z.px=x/ratio;z.py=y/ratio;z.d=d}
+ if(z.d>d){z.px=x/sx;z.py=y/sy;z.d=d}
  }
  return info
 }
@@ -1886,7 +1913,7 @@ function mark(){
  let items=sel?[sel]:[...new Set(((state.fan&&state.view!=='bay'?'went ':'')+(lists[state.view]||defaultList)+' '+defaultList+' '+pieces.map(p=>p.key).join(' ')).split(' '))];
  let sides={L:[],R:[]},cap=narrow?(w<390?1:2):3,filled=0;
  for(let key of items){
- let p=byKey[key];if(!p)continue;let a=info[p.id];if(!a.n||(!sel&&a.n<max(39,ratio*ratio*55)))continue;
+ let p=byKey[key];if(!p)continue;let a=info[p.id];if(!a.n||(!sel&&a.n<max(39,(W/artW)*(H/artH)*55)))continue;
  let sd=a.px<w*.50?'L':'R',q=sides[sd],sg=sd==='L'?1:-1;
  if(q.length>=cap)continue;
  if(!sel&&q.some(o=>Math.hypot(o.px-a.px,o.py-a.py)<min(w,h)*.096))continue;
@@ -2022,6 +2049,209 @@ function drawHighGPU(p,mesh,w,h){
  }
 }
 
+// GPU scene rendering with indexed per-material meshes and native CAD normals.
+// The CPU renderer remains an automatic fallback for unsupported WebGL2.
+let sceneGPU=null,sceneGPUFailed=false,sceneGpuDrawn=false;
+const sceneVS=`#version 300 es
+precision highp float;
+layout(location=0) in vec3 aPos;
+layout(location=1) in vec3 aNormal;
+uniform mat3 uRotation;
+uniform vec3 uTranslation,uScale,uOffset;
+uniform float uFocal;
+out vec3 vNormal;
+out vec3 vCamera;
+void main(){
+ vCamera=uRotation*aPos+uTranslation;
+ vNormal=uRotation*aNormal;
+ float p=uFocal>0.0?uFocal/max(1.0,uFocal-vCamera.z):1.0;
+ gl_Position=vec4((vCamera*p)*uScale+uOffset,1.0);
+}`;
+const sceneFS=`#version 300 es
+precision highp float;
+in vec3 vNormal;
+in vec3 vCamera;
+uniform vec4 uMaterial;
+uniform float uDark,uFocus,uDim,uPick;
+out vec4 outColor;
+void main(){
+ if(uPick>0.0){outColor=vec4(uPick/255.0,0.0,0.0,1.0);return;}
+ vec3 d=cross(dFdx(vCamera),dFdy(vCamera));
+ vec3 geom=length(d)>0.000001?normalize(d):vec3(0,0,1);
+ if(geom.z<0.0)geom=-geom;
+ vec3 n=geom;
+ if(length(vNormal)>0.02){n=normalize(vNormal);if(n.z<0.0)n=-n;}
+ float L=max(0.0,dot(n,vec3(-0.44,-0.76,0.47)));
+ float back=max(0.0,dot(n,vec3(0.84,-0.32,0.10)));
+ float k=.43+uDark*.055+L*.55+back*.28-n.y*.08;
+ float sh=max(0.0,dot(n,vec3(-.352,-.524,.775)));sh=sh*sh;sh=sh*sh;
+ float spec=uMaterial.a*(14.0*sh+21.0*sh*sh+12.0*pow(1.0-max(0.0,n.z),2.0));
+ vec3 rgb=uMaterial.rgb*k+vec3(spec,spec,spec+2.0);
+ if(uFocus>0.0){float y=dot(rgb,vec3(.23,.66,.11))*.40;rgb=vec3(244.0*k+y,115.0*k+y,22.0*k+y*.64);}
+ else if(uDim>0.0)rgb*=vec3(.82,.84,.88);
+ outColor=vec4(clamp(rgb/255.0,0.0,1.0),1.0);
+}`;
+function makeSceneGPU(){
+ const canvas=document.createElement('canvas'),gl=canvas.getContext('webgl2',{alpha:true,antialias:true,depth:true,preserveDrawingBuffer:true,premultipliedAlpha:false});
+ if(!gl)throw Error('WebGL2 niedostępne');
+ function shader(kind,source){
+  let sh=gl.createShader(kind);gl.shaderSource(sh,source);gl.compileShader(sh);
+  if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS)){const msg=gl.getShaderInfoLog(sh);gl.deleteShader(sh);throw Error(msg)}
+  return sh;
+ }
+ const vs=shader(gl.VERTEX_SHADER,sceneVS),fs=shader(gl.FRAGMENT_SHADER,sceneFS),program=gl.createProgram();
+ gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);gl.deleteShader(vs);gl.deleteShader(fs);
+ if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
+ const uniform={};
+ for(const n of ['uRotation','uTranslation','uScale','uOffset','uFocal','uMaterial','uDark','uFocus','uDim','uPick'])uniform[n]=gl.getUniformLocation(program,n);
+ gl.disable(gl.DITHER);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.disable(gl.CULL_FACE);gl.disable(gl.BLEND);
+ const ghostCanvas=document.createElement('canvas');
+ canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();sceneGPU=null;sceneGPUFailed=true;request()});
+ return {canvas,gl,program,uniform,cache:new Map(),pick:null,ghostCanvas};
+}
+function sceneMesh(g,geo){
+ let cached=g.cache.get(geo);if(cached)return cached;
+ const {gl}=g,vao=gl.createVertexArray();gl.bindVertexArray(vao);
+ function buf(target,data){let b=gl.createBuffer();gl.bindBuffer(target,b);gl.bufferData(target,data,gl.STATIC_DRAW);return b}
+ const buffers=[buf(gl.ARRAY_BUFFER,geo.xyz)];gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,0,0);
+ if(geo.normal){
+  buffers.push(buf(gl.ARRAY_BUFFER,geo.normal));gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,3,gl.FLOAT,false,0,0);
+ }else{gl.disableVertexAttribArray(1);gl.vertexAttrib3f(1,0,0,0)}
+ // Indexed triangle ranges preserve each original face material without
+ // expanding every triangle into three duplicate vertices.
+ const counts=new Uint32Array(palette.length);
+ for(let m of geo.mat)counts[m]+=3;
+ const offset=new Uint32Array(palette.length),write=new Uint32Array(palette.length),ranges=[];
+ let total=0;for(let i=0;i<counts.length;i++){offset[i]=write[i]=total;if(counts[i])ranges.push([i,total,counts[i]]);total+=counts[i]}
+ let sorted=new Uint32Array(geo.tri.length);
+ for(let j=0,k=0;j<geo.mat.length;j++,k+=3){let o=write[geo.mat[j]];sorted[o]=geo.tri[k];sorted[o+1]=geo.tri[k+1];sorted[o+2]=geo.tri[k+2];write[geo.mat[j]]+=3}
+ buffers.push(buf(gl.ELEMENT_ARRAY_BUFFER,sorted));
+ cached={vao,buffers,ranges,count:geo.tri.length};g.cache.set(geo,cached);
+ if(gl.getError()!==gl.NO_ERROR)throw Error('WebGL2: upload mesh');
+ return cached;
+}
+function scenePickBuffer(g,w,h){
+ let old=g.pick;if(old&&old.w===w&&old.h===h)return old;
+ const {gl}=g;
+ if(old){gl.deleteFramebuffer(old.fbo);gl.deleteTexture(old.tex);gl.deleteRenderbuffer(old.dep)}
+ const fbo=gl.createFramebuffer(),tex=gl.createTexture(),dep=gl.createRenderbuffer();
+ gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);gl.bindTexture(gl.TEXTURE_2D,tex);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
+ gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+ gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,tex,0);
+ gl.bindRenderbuffer(gl.RENDERBUFFER,dep);gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT24,w,h);
+ gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,dep);
+ if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('WebGL2: picking framebuffer');
+ return g.pick={fbo,tex,dep,w,h,raw:new Uint8Array(w*h*4),soloRaw:new Uint8Array(w*h*4)};
+}
+function gpuSceneProjection(w,h,quick){
+ const a=state.yaw*R,b=state.pitch*R,ca=cos(a),sa=sin(a),sb=sin(b),cb=cos(b);
+ const ex=state.solo?0:state.explode;
+ const lean=state.solo?!!(byKey[state.sel]?.grp===9||['oslonalistwy','miska','olej','pokfil','wkladol','lapy','czolej','filtr','odma','dolot','disa','ekran','kat','wydech0','wydech1','lambda','bagnet','guma','icv','przep','nap','rolka','napac','termo','pas','acpas','alt','wsp','ac','rozrusznik','listwa','wtrysk'].includes(state.sel)):!cycling()&&!['inside','split','bearings','head'].includes(state.view);
+ const photo=state.persp&&!state.solo&&['bay','model','induct','coolant'].includes(state.view);
+ const bay=state.view==='bay',focal=photo?(bay?1700:1840):0,frameY=bay?176:108,frameZ=bay?84:60;
+ let lx=Infinity,rx=-Infinity,ty=Infinity,dy=-Infinity,zlo=Infinity,zhi=-Infinity;
+ let fl=Infinity,fr=-Infinity,ft=Infinity,fb=-Infinity;
+ frame=pieces.filter(shown);let draws=[];
+ for(let p of frame){
+  let geo=(quick&&p.lod)?p.lod:p,tf=p.dyn?p.dyn(state.angle):null;
+  let dx=(state.view==='bearings'?0:p.dir[0])*ex,hy=(state.view==='bearings'?bearingExplode[p.key]??0:p.dir[1])*ex,dz=(state.view==='bearings'?0:p.dir[2])*ex;
+  // One affine transform per object; camera bounds use the same transform as
+  // the vertex shader so zoom, explosion, dynamic parts and lean agree.
+  function camera(x,y,z){
+   if(tf){let x0=x;x=tf[0]*x0-tf[1]*y+tf[2];y=tf[1]*x0+tf[0]*y+tf[3]}
+   x+=dx;y+=hy;z+=dz;
+   if(lean){let ax=x;x=C30*x-.5*y;y=C30*y+.5*ax}
+   if(photo){y-=frameY;z-=frameZ}
+   let l=x*sa+z*ca;return [x*ca-z*sa,l*sb-y*cb,l*cb+y*sb]
+  }
+  let t=camera(0,0,0),x=camera(1,0,0),y=camera(0,1,0),z=camera(0,0,1);
+  let m=[x[0]-t[0],x[1]-t[1],x[2]-t[2],y[0]-t[0],y[1]-t[1],y[2]-t[2],z[0]-t[0],z[1]-t[1],z[2]-t[2]];
+  let v=geo.xyz;
+  for(let k=0;k<v.length;k+=3){
+   let X=v[k],Y=v[k+1],Z=v[k+2],u=m[0]*X+m[3]*Y+m[6]*Z+t[0],q=m[1]*X+m[4]*Y+m[7]*Z+t[1],d=m[2]*X+m[5]*Y+m[8]*Z+t[2];
+   if(photo){let f=focal/max(1,focal-d);u*=f;q*=f;d*=f}
+   lx=min(lx,u);rx=max(rx,u);ty=min(ty,q);dy=max(dy,q);zlo=min(zlo,d);zhi=max(zhi,d);
+   if(state.lock&&state.sel===p.key){fl=min(fl,u);fr=max(fr,u);ft=min(ft,q);fb=max(fb,q)}
+  }
+  draws.push({p,geo,m:new Float32Array(m),t});
+ }
+ if(!draws.length)return null;
+ if(cycling()&&!state.solo){
+  let D=abs(sa)*349+abs(ca)*92;
+  lx=-D;rx=D;ty=-cb*223-abs(sb)*(abs(ca)*350+abs(sa)*90);dy=cb*88+abs(sb)*(abs(ca)*350+abs(sa)*90)
+ }
+ let side=state.labels&&!state.solo&&!cycling()&&w/h>1.3;
+ span=min(w*(side?.72:.90)/max(1,rx-lx),h*(cycling()?.78:.89)/max(1,dy-ty))*state.zoom;
+ if(state.lock&&fr>=fl){
+  let xm=(fl+fr)*.5,ym=(ft+fb)*.5;
+  lx=xm-(rx-lx)*.5;rx=2*xm-lx;ty=ym-(dy-ty)*.5;dy=2*ym-ty;
+  if(state.lock==='fit'){let fit=min(w*.64/max(fr-fl,1),h*.58/max(fb-ft,1));state.zoom=clamp(fit/span,1,4.5);span*=state.zoom;state.lock=true}
+ }
+ const ox=w*(.5+state.px)-span*(rx+lx)/2,oy=h*((cycling()?.53:.49)+state.py)-span*(ty+dy)/2;
+ sceneX=ox;sceneY=oy;
+ let zextent=max(1,(zhi-zlo)/2)*1.10,zm=(zhi+zlo)/2;
+ return {draws,focal,scale:[2*span/w,-2*span/h,-1/zextent],off:[2*ox/w-1,1-2*oy/h,zm/zextent]};
+}
+function gpuDrawPart(g,d,focus,picking=false){
+ const {gl,uniform:u}=g,{p,geo}=d,m=sceneMesh(g,geo);
+ gl.bindVertexArray(m.vao);gl.uniformMatrix3fv(u.uRotation,false,d.m);gl.uniform3f(u.uTranslation,...d.t);
+ gl.uniform1f(u.uPick,picking?p.id:0);
+ if(picking){gl.drawElements(gl.TRIANGLES,m.count,gl.UNSIGNED_INT,0);return}
+ let on=(focus===p&&!state.solo)||(cycling()&&p.cy===state.cyl&&p.key.startsWith('tlok')&&!focus);
+ gl.uniform1f(u.uFocus,on?1:0);gl.uniform1f(u.uDim,focus&&!state.solo&&!on?1:0);
+ for(let [mat,offset,n] of m.ranges){gl.uniform4f(u.uMaterial,...palette[mat]);gl.drawElements(gl.TRIANGLES,n,gl.UNSIGNED_INT,offset*4)}
+}
+function drawSceneGPU(w,h,quick){
+ if(sceneGPUFailed)return false;
+ try{
+  if(!sceneGPU)sceneGPU=makeSceneGPU();
+  const g=sceneGPU,{gl,canvas,program,uniform:u}=g;
+  if(gl.isContextLost())throw Error('WebGL2 context lost');
+  if(canvas.width!==w)canvas.width=w;if(canvas.height!==h)canvas.height=h;
+  const pose=gpuSceneProjection(w,h,quick);if(!pose)return false;
+  const focus=state.sel?byKey[state.sel]:null;
+  gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,w,h);
+  gl.clearColor(0,0,0,0);gl.clearDepth(1);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.disable(gl.BLEND);gl.disable(gl.CULL_FACE);gl.disable(gl.DITHER);
+  gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(program);
+  gl.uniform3f(u.uScale,...pose.scale);gl.uniform3f(u.uOffset,...pose.off);gl.uniform1f(u.uFocal,pose.focal);gl.uniform1f(u.uDark,darkUI?1:0);
+  for(let d of pose.draws)gpuDrawPart(g,d,focus,false);
+  gl.flush();ctx.clearRect(0,0,w,h);ctx.drawImage(canvas,0,0);
+  curtain=0;blockers=[];
+  // During dragging keep the live frame light. The next settled frame
+  // regenerates the object-ID and ghost masks at a controlled resolution.
+  if(!quick||cycling()){
+   let pw=min(w,720),ph=max(1,round(h*pw/w));let pick=scenePickBuffer(g,pw,ph);
+   gl.bindFramebuffer(gl.FRAMEBUFFER,pick.fbo);gl.viewport(0,0,pw,ph);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+   for(let d of pose.draws)gpuDrawPart(g,d,focus,true);
+   gl.readPixels(0,0,pw,ph,gl.RGBA,gl.UNSIGNED_BYTE,pick.raw);
+   W=pw;H=ph;ids=new Uint8Array(pw*ph);
+   for(let y=0;y<ph;y++)for(let x=0;x<pw;x++)ids[y*pw+x]=pick.raw[((ph-1-y)*pw+x)*4];
+   if(focus&&!state.solo){
+    const target=pose.draws.find(d=>d.p===focus);
+    if(target){
+     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gpuDrawPart(g,target,focus,true);
+     gl.readPixels(0,0,pw,ph,gl.RGBA,gl.UNSIGNED_BYTE,pick.soloRaw);
+     let hits=new Uint32Array(pieces.length+1),mask=g.ghostCanvas;mask.width=pw;mask.height=ph;
+     const mc=mask.getContext('2d'),im=mc.createImageData(pw,ph);
+     for(let y=0;y<ph;y++)for(let x=0;x<pw;x++){
+      const i=y*pw+x,front=ids[i],s=pick.soloRaw[((ph-1-y)*pw+x)*4];
+      if(s===focus.id&&front&&front!==focus.id){
+       hits[front]++;curtain++;ids[i]=focus.id;let o=i*4;
+       im.data[o]=248;im.data[o+1]=125;im.data[o+2]=35;im.data[o+3]=(x+y)%8<2?135:68;
+      }
+     }
+     if(curtain){mc.putImageData(im,0,0);ctx.drawImage(mask,0,0,w,h)}
+     blockers=frame.filter(p=>hits[p.id]>0&&p!==focus).sort((a,b)=>hits[b.id]-hits[a.id]);
+    }
+   }
+   gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+  }else{ids=null;W=H=0}
+  if(gl.getError()!==gl.NO_ERROR)throw Error('WebGL2: rendering');
+  sceneGpuDrawn=true;return true;
+ }catch(e){sceneGPUFailed=true;console.warn('AtlasM54: CPU fallback',e);return false}
+}
+
 function draw(quick=false){
 
  let rec=cn.getBoundingClientRect();
@@ -2031,17 +2261,21 @@ function draw(quick=false){
  let factor=quick?min(1,630/artW):detailed?min(2.5,max(2,win.devicePixelRatio||1),2200/artW):min(2.2,max(1.6,win.devicePixelRatio||1),1430/artW);
  let w=round(artW*factor),h=round(artH*factor);ratio=w/artW;
  if(cn.width!==w||cn.height!==h){cn.width=w;cn.height=h;cached=null}
- highGpuDrawn=false;
+ highGpuDrawn=false;sceneGpuDrawn=false;
  let selected=byKey[state.sel],high=activeHigh(selected);
  if(high&&drawHighGPU(selected,high,w,h)){
+  $('renderer').textContent='WebGL2 · High Poly';
   labels=[];$('ghost').hidden=true;$('reveal').hidden=true;
   $('zoom').textContent=round(state.zoom*100)+'%';
   $('plus').disabled=state.zoom>=4.5;$('minus').disabled=state.zoom<=.6;
   return
  }
- if(!cached)cached=ctx.createImageData(w,h);
- raster(w,h,quick,darkUI,cached.data);
- ctx.putImageData(cached,0,0);
+ const gpu=!high&&drawSceneGPU(w,h,quick);
+ if(!gpu){
+  if(!cached)cached=ctx.createImageData(w,h);
+  raster(w,h,quick,darkUI,cached.data);ctx.putImageData(cached,0,0);
+ }
+ $('renderer').textContent=gpu?'WebGL2':'CPU (tryb awaryjny)';
  ctx.save();ctx.scale(ratio,ratio);
  if(!state.solo&&!cycling()&&state.zoom<=1.05&&abs(state.pitch)<62){
  ctx.save();ctx.globalCompositeOperation='destination-over';
@@ -2051,7 +2285,7 @@ function draw(quick=false){
  g.addColorStop(0,guide);g.addColorStop(1,'transparent');ctx.globalAlpha=darkUI?.16:.26;ctx.fillStyle=g;ctx.fillRect(-r,-r,r*2,r*2);ctx.restore()
  }
  labels=[];if(!quick||cycling())mark();ctx.restore();
- $('ghost').hidden=!(state.sel&&!state.solo&&curtain>ratio*ratio);
+ $('ghost').hidden=!(state.sel&&!state.solo&&curtain>(sceneGpuDrawn?0:ratio*ratio));
  $('reveal').hidden=$('ghost').hidden||!blockers.length;
  $('reveal').setAttribute('data-tooltip',blockers.map(p=>p.short).join(' · '));
  $('zoom').textContent=round(state.zoom*100)+'%';
@@ -2068,7 +2302,10 @@ function syncHigh(){
  const key=currentHighKey(),btn=$('high-poly'),status=$('high-status'),p=byKey[state.sel];
  btn.disabled=!key;btn.setAttribute('aria-pressed',String(!!(key&&hp.enabled)));
  let mesh=hp.key===key&&hp.enabled?hp.mesh:null;
- if(!key)status.textContent=state.view==='dev'?'High Poly: dla głowicy i dwóch listew łożyskowania':'';
+ $('cad-download').hidden=!p?.cad;
+ if(p?.cad)status.textContent='CAD B-Rep / STEP · teselacja 0,025 mm';
+ else if(p?.key==='blok')status.textContent='CAD: brak pliku siatki · poprzedni model';
+ else if(!key)status.textContent=state.view==='dev'?'High Poly: dla głowicy i dwóch listew łożyskowania':'';
  else if(!hp.enabled)status.textContent='High Poly: wyłączone';
  else if(hp.error)status.textContent='High Poly niedostępne: '+hp.error;
  else if(hp.worker)status.textContent='High Poly: generowanie '+round(hp.progress*100)+'% · zwykły model dostępny';
@@ -2197,7 +2434,7 @@ const specs={
  tlok:'MAHLE 083 13 00 · wysokość 48,3 mm · od osi sworznia do denka 28,32 mm · sworzeń Ø 22 × 56 mm',
  wal:'BMW TIS · skok 89,6 mm · sześć wykorbień · siedem podpór',
  korba:'Rozstaw osi 135 mm · sworzeń Ø 22 mm',
- blok:'BMW ETK 00047760 (11 11 7 502 918) · TIS Ø84 mm × 6 · średnica tunelu łożysk Ø65 mm · obrys odlewu przybliżony',
+ blok:'BMW ETK 00047760 (11 11 7 502 918) · TIS Ø84 mm × 6 · średnica tunelu łożysk Ø65 mm · obrys i geometria niepotwierdzonych wymiarów przybliżone',
  podpory:'BMW TIS 11 21 · 7 pokryw · nr 6 oporowa · gniazdo Ø65 mm; obrys szacowany',
  panewki_gorne:'ETK 00000976 poz. 2/4 · czop Ø60 mm · gniazdo Ø65 mm; kołnierz i rowek schematyczne',
  panewki_dolne:'ETK 00000976 poz. 3/5 · czop Ø60 mm · gniazdo Ø65 mm; kołnierz schematyczny',
@@ -2329,7 +2566,7 @@ function hit(x,y){
  if(highGpuDrawn&&state.solo)return state.sel;
  if(!ids)return '';
  let l=labels.find(o=>(x>=o.x-4&&x<=o.x+o.w+4&&y>=o.y&&y<=o.y+o.h)||Math.hypot(x-o.px,y-o.py)<9);if(l)return l.key;
- let i=round(x*ratio),j=round(y*ratio);if(i<0||j<0||i>=W||j>=H)return '';
+ let i=round(x*W/artW),j=round(y*H/artH);if(i<0||j<0||i>=W||j>=H)return '';
  return pieces[ids[j*W+i]-1]?.key||''
 }
 let points=new Map(),anchor=null,dragged=false,prevDist=0,prevMid=null;
