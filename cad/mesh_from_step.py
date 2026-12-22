@@ -23,7 +23,16 @@ def write_mesh(body,liners):
       if not t or not t.NbTriangles():continue
       off=len(vertices)//3
       center=f.Center();typ=f.geomType();mat=3 if k else 12
-      if not k and typ=='PLANE' and (abs(center.y-210)<.12 or abs(center.y+47)<.12 or abs(center.z-293)<.12 or abs(center.z+293)<.12 or abs(center.x-106)<.12):mat=0
+      if not k and typ=='PLANE':
+        n=f.normalAt()
+        if (abs(n.y)>.99 and (abs(center.y-210)<.12 or abs(center.y+47)<.12 or abs(center.y)<.12)
+            or abs(n.z)>.99 and (abs(center.z-293)<.12 or abs(center.z+293)<.12)
+            or abs(n.x)>.99 and (abs(center.x-106)<.12 or abs(center.x-84)<.12 and abs(center.y-143)<18
+                                or abs(center.x+88)<.12 and abs(center.y-95)<14)):
+          mat=0
+      if not k and typ=='CYLINDER':
+        a=BRepAdaptor_Surface(f.wrapped).Cylinder()
+        if abs(a.Radius()-32.5)<1e-5 and abs(a.Axis().Direction().Z())>.99:mat=0
       sign=-1 if f.wrapped.Orientation()==TopAbs_REVERSED else 1
       tr=loc.Transformation();adapt=BRepAdaptor_Surface(f.wrapped)
       props=BRepLProp_SLProps(adapt,1,1e-8)

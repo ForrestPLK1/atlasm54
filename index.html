@@ -228,7 +228,7 @@ function loadCADBlock(p){
   const tri=decode(d.tri,Uint32Array,d.triangleCount*3),mat=decode(d.mat,Uint8Array,d.triangleCount);
   if(tri.some(i=>i>=d.vertexCount)||mat.some(i=>i>=16))throw Error('CAD indices');
   p.xyz=Float32Array.from(pos,v=>v*d.positionScale);p.normal=Float32Array.from(nor,v=>v*d.normalScale);p.tri=tri;p.mat=mat;p.cad=true;
-  p.note='Rekonstrukcja odlewu M54B30 w geometrii CAD (Open CASCADE): jedna bryła aluminiowa i sześć prawdziwych tulei Ø84, otwory, płaszcz wodny, żebra i siedem gniazd podpór wału. Teselacja na potrzeby WebGL2; oryginalna geometria B-Rep w STEP. Obrys i niepotwierdzone wymiary są przybliżone — model nie jest dokumentacją produkcyjną.';
+  p.note='Rekonstrukcja odlewu M54B30 w geometrii CAD (Open CASCADE): jedna bryła aluminiowa z ciągłymi podparciami sześciu suchych tulei Ø84, 14 ślepych otworów śrub głowicy, sześć mocowań filtra oleju, gniazda czujników, płaszcz wodny, zaokrąglone żebra i siedem gniazd podpór wału. Teselacja na potrzeby WebGL2; źródłowa geometria rekonstrukcji B-Rep w STEP. Obrys i niepotwierdzone wymiary są przybliżone — model nie jest dokumentacją produkcyjną.';
   return true;
  }catch(e){console.warn('AtlasM54: brak prawidłowej siatki CAD bloku',e);return false}
 }

@@ -1,0 +1,60 @@
+{
+  "casting_mm3": 6758838.384458373,
+  "solid_count": 7,
+  "liner_interference_mm3": 0,
+  "verified_head_bolt_holes": 14,
+  "main_bearings": 7,
+  "filter_bolt_holes": 6,
+  "continuous_volume_checks": {
+    "dry liner continuous backing": {
+      "probe_mm3": 101039.27460622531,
+      "unwanted_mm3": 0,
+      "expected": "metal"
+    },
+    "dry liner fit": {
+      "probe_mm3": 450257.7715014701,
+      "unwanted_mm3": 0,
+      "expected": "void"
+    },
+    "full cylinder bores": {
+      "probe_mm3": 4550997.099611191,
+      "unwanted_mm3": 0,
+      "expected": "void"
+    },
+    "14 blind head bolt cores": {
+      "probe_mm3": 30811.897228781218,
+      "unwanted_mm3": 0,
+      "expected": "void"
+    },
+    "14 head bolt surrounding metal": {
+      "probe_mm3": 16439.09827223727,
+      "unwanted_mm3": 0,
+      "expected": "metal"
+    },
+    "14 blind hole bottoms": {
+      "probe_mm3": 57.00105710673349,
+      "unwanted_mm3": 0,
+      "expected": "metal"
+    },
+    "seven main journal bores": {
+      "probe_mm3": 370507.7508397089,
+      "unwanted_mm3": 0,
+      "expected": "void"
+    },
+    "seven upper bearing lands": {
+      "probe_mm3": 10196.242392056882,
+      "unwanted_mm3": 0,
+      "expected": "metal"
+    },
+    "external feature openings": {
+      "probe_mm3": 76718.13242363425,
+      "unwanted_mm3": 0,
+      "expected": "void"
+    },
+    "oil filter bolt rims": {
+      "probe_mm3": 96.93384132651339,
+      "unwanted_mm3": 0,
+      "expected": "metal"
+    }
+  }
+}
