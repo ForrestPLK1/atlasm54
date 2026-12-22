@@ -60,7 +60,7 @@ button,select,input { font: inherit; }
 </style>
 <div class="topbar">
 <label class="field"><span class="form-label">Widok</span><select class="form-select" id="m-view">
-<option value="bay">Pod maską</option><option value="model">Sam silnik</option><option value="front">Przód</option><option value="drive">Paski i rolki</option><option value="coolant">Chłodzenie i ATF</option><option value="induct">Droga powietrza</option><option value="inlet">Strona dolotu</option><option value="exhaust">Strona wydechu</option><option value="top">Góra</option><option value="base">Spód</option><option value="back">Tył</option><option value="inside">Wnętrze</option><option value="bearings">Łożyskowanie wału</option><option value="split">Rozstrzelony</option><option value="cycle">Cykl pracy</option><option value="dev">DEV · pojedyncza część</option>
+<option value="bay">Pod maską</option><option value="model">Sam silnik</option><option value="front">Przód</option><option value="drive">Paski i rolki</option><option value="coolant">Chłodzenie i ATF</option><option value="induct">Droga powietrza</option><option value="inlet">Strona dolotu</option><option value="exhaust">Strona wydechu</option><option value="top">Góra</option><option value="base">Spód</option><option value="back">Tył</option><option value="inside">Wnętrze</option><option value="bearings">Łożyskowanie wału</option><option value="head">Głowica z łożami</option><option value="split">Rozstrzelony</option><option value="cycle">Cykl pracy</option><option value="dev">DEV · pojedyncza część</option>
 </select></label>
 <label class="field"><span class="form-label" id="m-count">Indeks części</span><select id="m-part" class="form-select" aria-labelledby="m-count"><option value="">Wybierz część</option></select></label>
 </div>
@@ -491,13 +491,197 @@ for(let z of mains)for(let side of pair){
 }
 
 }
-def('glowica','Głowica cylindrów','Głowica',[0,142,0],E,'Nad blokiem, pod pokrywą zaworów.','Zamyka komory spalania. Mieszczą się w niej kanały dolotowe i wydechowe, zawory, świece i łożyskowanie wałków.','uszcz zawory walki');
-for(let [y,w,h,m] of [[221,188,15,al],[259,176,68,cast],[299,195,18,al],[311,209,9,ed]])box(0,y,8,w,h,579,m,10);
-for(let s of pair)for(let i of six){let z=zz(i),a=[s*92,261,z],w=[s,0,0];
- plate(a,w,82,57,13,al,9);cyl([s*99,261,z],w,20,3,iron,24);
- for(let t of pair){bolt([s*99,261+14*t,z+t*32],w,4);box(s*91,285,z+t*28,16,45,7,al)}
- cyl([0,316,z],Y,17,2,iron,20)}
-for(let i=-1;i<=1;i++)bolt([i*62,236,300]);
+def('glowica','Głowica cylindrów','Głowica',[0,142,0],[54,33],'Nad blokiem, pod dwiema listwami łożyskowania wałków i pokrywą.','Odlew z otwartą górą, miskami komór spalania, 24 gniazdami zaworów, sześcioma studzienkami świec, dolotem i wydechem oraz przednią wnęką rozrządu. Rekonstrukcja wg ETK 00012824/00156777 i BMW TIS. Listwy łożyskowania są osobnymi elementami. Dokładne kontury i przebieg kanałów nie są zwymiarowane.','uszcz zawory walki loze_dolot loze_wydech swiece vanos');
+{
+// M54 cylinder head reconstruction, front +Z, exhaust -X, intake +X.
+// ETK 00012824 + 00156777; TIS 11 12 (seat face Ø32.4/30.0, 45°, width 1.65).
+// Preserve engine assembly deck and camshaft datum; all non-sourced envelopes
+// and internal duct paths remain illustrative, not manufacturing dimensions.
+const deckY=214,camY=320,camX=46;
+const ms=Array.from({length:7},(_,i)=>273-i*pitch);
+const chamberZ=z=>zz(clamp(round(2.5-z/pitch),0,5));
+const mainZ=z=>273-clamp(round((273-z)/pitch),0,6)*pitch;
+const rb=(x,y,z,hx,hy,hz,r)=>{
+ let a=abs(x)-hx+r,b=abs(y)-hy+r,c=abs(z)-hz+r;
+ return Math.hypot(max(a,0),max(b,0),max(c,0))+min(max(a,b,c),0)-r
+};
+const slot=(y,z,h,r)=>Math.hypot(y,max(0,abs(z)-h))-r;
+const tubeS=(x,y,z,ax,ay,az,bx,by,bz,ra,rb)=>{
+ let u=bx-ax,v=by-ay,w=bz-az,t=clamp(((x-ax)*u+(y-ay)*v+(z-az)*w)/(u*u+v*v+w*w),0,1);
+ return Math.hypot(x-ax-u*t,y-ay-v*t,z-az-w*t)-(ra+(rb-ra)*t)
+};
+const drill=(a,b,c,r,l,h)=>max(Math.hypot(a,b)-r,l-c,c-h);
+const cut=(d,h)=>max(d,-h);
+function camWell(x,y,z){
+ // Hollow cam gallery: two openings separated by the raised plug-well spine.
+ return rb(abs(x)-camX,y-315,z,34,32,271,8)
+}
+function headField(x,y,z){
+ let ax=abs(x),side=x>=0?1:-1,dz=z-chamberZ(z),dm=z-mainZ(z),yp=side>0?264:255;
+ // Lower deck flange, cast body, two distinct long manifold faces, and raised
+ // valve-cover perimeter. Stepped contour is based on the visible ETK view.
+ let deckWidth=76+3.1*Math.exp(-((dm/17)**2)),bodyWidth=72+4.5*Math.exp(-((dm/20)**2));
+ let d=min(rb(x,y-221.5,z,deckWidth,7.5,288,3),
+           rb(x,y-254,z,bodyWidth,37,285,8),
+           rb(ax-85,y-yp,z,13,24,273,5),
+           rb(ax-74,y-231,z,12,8,280,3),
+           rb(x,y-294,z,91,9,287,5),
+           rb(x,y-309,z-1,102,8,290,5));
+ // Open galleries in the top, then add narrow side sealing rims and central
+ // spark-plug towers. The head no longer has a solid rectangular roof.
+ d=cut(d,camWell(x,y,z));
+ d=cut(d,rb(x,y-317,z,18,24,268,5));
+ d=min(d,max(rb(x,y-309,z-1,102,8,290,4),-rb(x,y-309,z-1,94,12,282,4)));
+ // Machined spark-well tower and connective spine at the centre.
+ d=min(d,drill(x,dz,y,18.3,273,316),rb(x,y-286,z,16.5,10,268,5));
+ // Cast webs and bolt-boss pads repeat on the inter-cylinder planes, not
+ // over the six port openings. The mounting holes are bored below.
+ if(abs(dm)<18){
+   let cx=side>0?46.5:-53;
+   d=min(d,drill(x-cx,dm,y,10.5,224,299),rb(ax-78,y-242,dm,15,17,5.2,2));
+ }
+ // Longitudinal lower side edges + front timing shoulder.
+ d=min(d,rb(ax-83,y-232,z,5,4,270,2),
+           rb(x,y-241,z-283,83,27,17,7),
+           rb(x,y-296,z-280,99,19,15,5),
+           drill(x-47,y-242,z,28,277,300),
+           rb(x-72,y-230,z-288,16,15,12,4),
+           rb(x+68,y-231,z-288,14,12,12,4));
+ // A large open timing-chain cavity, NOT a flat end wall sealing the top.
+ d=cut(d,rb(x,y-302,z-280,85,36,30,9));
+ // The timing pocket is framed by a continuous front and two cast side lands.
+ d=min(d,max(rb(x,y-290,z-281,99,26,17,5),-rb(x,y-298,z-275,87,32,14,7)));
+ // Re-open the forward chain access while preserving the gasket flange.
+ d=cut(d,rb(x,y-307,z-296,81,18,14,7));
+ // Front coolant connection and smaller return opening in the lower casting.
+ d=cut(d,drill(x-47,y-242,z,21,276,310));
+ d=cut(d,rb(x-76,y-230,z-296,8.5,8,14,3));
+ // Rear machined end: the drawing shows smaller plugs and a recessed opening.
+ d=min(d,rb(x,y-278,z+283,86,33,10,5));
+ d=cut(d,drill(x-44,y-277,z,10.5,-304,-274));
+ d=cut(d,drill(x+46,y-283,z,7,-303,-277));
+ // Six pentroof combustion chambers, open at the deck, with squish lands.
+ let roof=225.5-.31*ax-.09*abs(dz);
+ d=cut(d,max(Math.hypot(x,dz)-41.8,y-roof));
+ // Four real valve-seat recesses and guide bores in every cylinder.
+ if(abs(dz)<42){
+  let vz=dz<0?-17.35:17.35,dx=ax-18.6,dy=y-218.7;
+  const c=.9551573,s=.2960988;
+  let u=dx*c-dy*s,h=dx*s+dy*c,v=dz-vz,r=side>0?17.15:15.9;
+  d=cut(d,drill(u,v,h,r,-7,4.6));
+  d=cut(d,drill(u,v,h,side>0?14.1:12.9,3.8,17));
+  d=cut(d,drill(u,v,h,3.08,14,84)); // TIS nominal guide bore Ø6 mm, clearance for meshing
+ }
+ // True oval manifold openings (not dark disks) divide into two angled
+ // passages leading to valve pockets; the path is schematic, not flow CAD.
+ if(abs(dz)<40){
+  let ww=side>0?13.5:12.2,span=side>0?14:11;
+  let port=max(slot(y-yp,dz,span,ww),51-ax);
+  if(ax<76){
+   let vz=dz<0?-17.35:17.35;
+   port=min(port,tubeS(ax,y,dz,65,yp,vz*.42,38,234,vz,ww,side>0?11.8:11.2),
+                 tubeS(ax,y,dz,38,234,vz,20,225,vz,side>0?11.8:11.2,side>0?13.8:12.6));
+  }
+  d=cut(d,port);
+ }
+ // Main head-bolt through-holes retain the block's two rows, seven each.
+ let bx=side>0?46.5:-53;
+ if(abs(dm)<12)d=cut(d,drill(x-bx,dm,y,5.65,deckY-1,321));
+ // Six through spark wells: M14 thread nominal, stepped clearance above.
+ if(abs(dz)<20){
+  d=cut(d,drill(x,dz,y,7.05,210,239));
+  d=cut(d,drill(x,dz,y,10.6,239,258));
+  d=cut(d,drill(x,dz,y,14.4,257.5,323));
+ }
+ // Small side stud holes and secondary-air passage ports (exhaust side).
+ if(ax>79){
+  let e=dz<0?-1:1;
+  d=cut(d,drill(y-(yp+13*e),dz-e*33,ax,3.55,83,109));
+  if(side<0)d=cut(d,drill(y-(yp+24),dz,ax,4.1,81,109));
+ }
+ // Coolant-transfer openings follow the current block deck slot positions.
+ // They enter the jacket only a short distance; complete internal cast
+ // channels were not supplied in the catalogue diagram.
+ if(y<240&&y>=deckY-2){
+  let q=abs(dz);
+  d=cut(d,max(Math.hypot(ax-(40.8+clamp((29-q)/11,0,1)*7.7),q-clamp(q,18,29))-4.35,y-239));
+  if(abs(dm)<7)d=cut(d,drill(ax-34,dm,y,3.6,deckY-1,238));
+ }
+ return d
+}
+// Surface-nets isosurface in mm; each sign-changing cell creates one vertex,
+// then quads join adjacent cells. Holes, recesses and curved surfaces are
+// part of the mesh, rather than black marks applied to solid primitives.
+function netMesh(bounds,step,field,paintFace){
+ const [x0,x1,y0,y1,z0,z1]=bounds,nx=Math.ceil((x1-x0)/step)+1,ny=Math.ceil((y1-y0)/step)+1,nz=Math.ceil((z1-z0)/step)+1;
+ const sy=nx,sz=nx*ny,total=sz*nz,values=new Float32Array(total),cells=new Int32Array(total);cells.fill(-1);
+ const dx=(x1-x0)/(nx-1),dy=(y1-y0)/(ny-1),dz=(z1-z0)/(nz-1);
+ const id=(i,j,k)=>i+j*sy+k*sz;
+ for(let k=0;k<nz;k++){let z=z0+k*dz;for(let j=0;j<ny;j++){let y=y0+j*dy;for(let i=0;i<nx;i++)values[id(i,j,k)]=field(x0+i*dx,y,z)}}
+ const cs=[[0,0,0],[1,0,0],[0,1,0],[1,1,0],[0,0,1],[1,0,1],[0,1,1],[1,1,1]],edges=[[0,1],[2,3],[4,5],[6,7],[0,2],[1,3],[4,6],[5,7],[0,4],[1,5],[2,6],[3,7]],offs=[0,1,sy,sy+1,sz,sz+1,sz+sy,sz+sy+1];
+ for(let k=0;k<nz-1;k++)for(let j=0;j<ny-1;j++)for(let i=0;i<nx-1;i++){
+  const b=id(i,j,k),a=values[b]<0;let mixed=false;
+  for(let n=1;n<8;n++)if((values[b+offs[n]]<0)!==a){mixed=true;break}
+  if(!mixed)continue;
+  let u=0,v=0,w=0,n=0;
+  for(let [e,f] of edges){let A=values[b+offs[e]],B=values[b+offs[f]];
+   if((A<0)===(B<0))continue;
+   let t=A/(A-B),p=cs[e],q=cs[f];u+=p[0]+(q[0]-p[0])*t;v+=p[1]+(q[1]-p[1])*t;w+=p[2]+(q[2]-p[2])*t;n++;
+  }
+  if(n)cells[b]=vertex([x0+(i+u/n)*dx,y0+(j+v/n)*dy,z0+(k+w/n)*dz]);
+ }
+ function connect(v0,v1,v2,v3,positive,m){
+  let a=cells[v0],b=cells[v1],c=cells[v2],d=cells[v3];
+  if(a<0||b<0||c<0||d<0)return;
+  if(positive)quad(a,b,c,d,m);else quad(d,c,b,a,m);
+ }
+ for(let k=1;k<nz-1;k++)for(let j=1;j<ny-1;j++)for(let i=1;i<nx-1;i++){
+  let b=id(i,j,k),a=values[b]<0,x=x0+i*dx,y=y0+j*dy,z=z0+k*dz;
+  if((values[b+1]<0)!==a)connect(b-sy-sz,b-sz,b,b-sy,a,paintFace(x+.5*dx,y,z,0));
+  if((values[b+sy]<0)!==a)connect(b-1-sz,b-1,b,b-sz,a,paintFace(x,y+.5*dy,z,1));
+  if((values[b+sz]<0)!==a)connect(b-1-sy,b-sy,b,b-1,a,paintFace(x,y,z+.5*dz,2));
+ }
+}
+netMesh([-110,110,210,324,-302,305],2.65,headField,(x,y,z,axis)=>{
+ if(axis===1&&(y<deckY+2||y>314.5)||axis===0&&abs(x)>95&&y>231&&y<288||axis===2&&z>297)return al;
+ return cast
+});
+// Installed steel valve seats and guide liners. TIS seat face outside
+// Ø32.4 intake / Ø30.0 exhaust, 45° bevel and nominal width 1.65 mm.
+for(let i of six)for(let side of pair)for(let e of pair){
+ let z=zz(i)+e*17.35,w=unit([side*.31,1,0]),v=[side*18.6,218.7,z],r=side>0?16.2:15,ro=side>0?17.0:15.75;
+ const seatDelta=1.65/Math.sqrt(2);
+ lathe(v,w,[[-1.3,ro],[3.6,ro],[3.6,r-2.0],[seatDelta,r-seatDelta],[0,r],[0,ro]],iron,40,true);
+ // Guide bore nominal Ø6; outer size/working length follow the illustration.
+ lathe(v,w,[[30,5.4],[55,5.4],[55,3],[30,3]],bronze,20,true);
+}
+// Cam carriers are distinct catalogue positions (#2). Use the current cam
+// axis and journal diameter to keep existing model interfaces unchanged.
+for(let side of pair){
+ const intake=side>0,key=intake?'loze_dolot':'loze_wydech';
+ def(key,intake?'Listwa łożyskowania wałka dolotowego':'Listwa łożyskowania wałka wydechowego',intake?'Łoże dolot':'Łoże wydech',[side*76,235,0],[side*52,40],'W górnej części głowicy, pod wałkiem rozrządu.','Osobny odlew prowadzący popychacze i dolne półgniazda wałka. Rysunek ETK 00012824, pozycja 2: '+(intake?'11 12 1 740 428':'11 12 1 436 224')+'. Siedem podpór i dwanaście otworów popychaczy; gniazda dopasowano do obecnego modelu wałków.','glowica walki zawory '+(intake?'loze_wydech':'loze_dolot'));
+ let cx=side*camX;
+ function carrierField(x,y,z){
+  let X=x-cx,dm=z-mainZ(z),dc=z-chamberZ(z),half=abs(z-273)<16?10:9;
+  let d=rb(X,y-294.5,z,27,9.5,284,2.5);
+  // Individual half bearing saddles, small paired machined ears and thin webs.
+  if(abs(dm)<half+5){
+    let saddle=max(Math.hypot(X,y-camY)-24.5,abs(dm)-half,y-camY);
+    d=min(d,saddle,rb(X-23,y-312,dm,6,8,half,2),rb(X+23,y-312,dm,6,8,half,2));
+    d=cut(d,max(Math.hypot(X,y-camY)-17.25,abs(dm)-half-1));
+    for(let b of pair)d=cut(d,drill(X-b*23,dm,y,3.85,286,325));
+  }
+  // 12 angled tappet wells, through the carrier casting.
+  if(abs(dc)<42){
+   let vz=dc<0?-17.35:17.35,yc=y-299.5;
+   let u=(X+side*2.7)*.9551573-side*yc*.2960988;
+   d=cut(d,Math.hypot(u,dc-vz)-13.6);
+  }
+  return d
+ }
+ netMesh([cx-32,cx+32,281,324,-290,290],1.9,carrierField,(x,y,z,axis)=>axis===1&&y>308?al:cast);
+}
+}
 def('uszcz','Uszczelka głowicy','Uszczelka',[0,72,0],T,'Na styku bloku i głowicy.','Oddziela komory spalania od kanałów oleju i płynu chłodzącego. Sześć dużych otworów odpowiada cylindrom.','blok glowica');
 for(let i of six){let z=zz(i);ring([0,212,z],Y,45.5,42,4,iron);for(let s of pair){box(s*58,212,z,31,4,91,iron);for(let j of pair)cyl([s*58,214,z+j*32],Y,4.7,1,bk,10)}}
 def('pokrywa','Pokrywa zaworów','Pokrywa',[0,338,0],[-45,42],'Na wierzchu głowicy, pod osłoną cewek.','Osłania rozrząd i zatrzymuje olej. W przedniej części pokrywy jest przyłącze przewodu odmy.','oslona korek odma');
@@ -1275,9 +1459,10 @@ const systems={
  drive:new Set('alt wsp ac kolo pompa tlumik pas acpas nap rolka napac'.split(' ')),
  coolant:new Set('pompa kolo went termo chlodnica tunel zbiornik gorny dolny cztemp termonat plytaat atf poziomplyn'.split(' ')),
  induct:new Set('kanal airbox klapafil wkladpow maf guma przep icv disa dolot'.split(' ')),
- bearings:new Set('blok panewki_gorne wal panewki_dolne podpory sruby_podpor'.split(' '))
+ bearings:new Set('blok panewki_gorne wal panewki_dolne podpory sruby_podpor'.split(' ')),
+ head:new Set('glowica loze_dolot loze_wydech'.split(' '))
 };
-const presets={bay:[0,68],drive:[0,0],coolant:[148,20],induct:[64,44],model:[30,44],front:[0,2],inlet:[91,14],exhaust:[-92,12],top:[0,90],back:[180,9],base:[-25,-75],inside:[72,17],bearings:[48,18],split:[47,17],cycle:[84,8],dev:[40,30]};
+const presets={bay:[0,68],drive:[0,0],coolant:[148,20],induct:[64,44],model:[30,44],front:[0,2],inlet:[91,14],exhaust:[-92,12],top:[0,90],back:[180,9],base:[-25,-75],inside:[72,17],bearings:[48,18],head:[54,33],split:[47,17],cycle:[84,8],dev:[40,30]};
 const bearingExplode={blok:0,panewki_gorne:-165,wal:-320,panewki_dolne:-500,podpory:-585,sruby_podpor:-750};
 let state={lock:false,persp:true,view:'bay',yaw:0,pitch:68,angle:0,sel:'',explode:0,hidden:new Set(),fan:true,solo:false,labels:true,zoom:1,px:0,py:0,cyl:0};
 const cycling=()=>state.view==='cycle',internal=new Set(['wal','walki','lancuch','zawory','swiece','tarcza','vanos','cewki','podpory','panewki_gorne','panewki_dolne','sruby_podpor']);
@@ -1296,7 +1481,7 @@ function raster(w,h,quick=false,dark=false,rgba){
  depth.fill(-1e7);ids.fill(0);pixels=rgba||new Uint8ClampedArray(size*4);pixels.fill(0);
  let a=state.yaw*R,b=state.pitch*R,ca=cos(a),sa=sin(a),sb=sin(b),cb=cos(b);
  let lx=1e6,rx=-lx,ty=lx,dy=rx,ex=state.solo?0:state.explode;
- let lean=state.solo?!!(byKey[state.sel]?.grp===9||['oslonalistwy','miska','olej','pokfil','wkladol','lapy','czolej','filtr','odma','dolot','disa','ekran','kat','wydech0','wydech1','lambda','bagnet','guma','icv','przep','nap','rolka','napac','termo','pas','acpas','alt','wsp','ac','rozrusznik','listwa','wtrysk'].includes(state.sel)):!cycling()&&state.view!=='inside'&&state.view!=='split'&&state.view!=='bearings';
+ let lean=state.solo?!!(byKey[state.sel]?.grp===9||['oslonalistwy','miska','olej','pokfil','wkladol','lapy','czolej','filtr','odma','dolot','disa','ekran','kat','wydech0','wydech1','lambda','bagnet','guma','icv','przep','nap','rolka','napac','termo','pas','acpas','alt','wsp','ac','rozrusznik','listwa','wtrysk'].includes(state.sel)):!cycling()&&!['inside','split','bearings','head'].includes(state.view);
  let photo=state.persp&&!state.solo&&['bay','model','induct','coolant'].includes(state.view);
  let bay=state.view==='bay',focal=bay?1700:1840;
  let frameY=bay?176:108,frameZ=bay?84:60;
@@ -1419,6 +1604,7 @@ const lists={
  top:'korek oslona vanos pokfil dolot guma wydech0 bagnet',
  inside:'wal walki lancuch zawory tlok1 cewki tarcza swiece korba6 vanos podpory panewki_gorne panewki_dolne sruby_podpor',
  bearings:'blok panewki_gorne wal panewki_dolne podpory sruby_podpor',
+ head:'glowica loze_wydech loze_dolot',
  split:'oslona wal miska glowica dolot vanos filtr blok termo pokrywa guma kat'
 };
 function anchors(){
@@ -1604,6 +1790,9 @@ const specs={
  kolo:'BMW 11 51 1 436 590 · 4 śruby · wymiary wg VAICO V20-1591, Ø 122 × 42 mm',
  tlumik:'BMW 11 23 1 438 995 · średnice wg zamiennika Ø 194 i 129 mm',
  zawory:'BMW TIS · 12 dolotowych Ø 33 mm · 12 wydechowych Ø 30,5 mm · trzonki nominalnie Ø 6 mm',
+ glowica:'ETK 00012824 · BMW 11 12 7 514 540 · TIS gniazda Ø32,4/30,0 mm, 45°, 1,65 mm, prowadnice nominalnie Ø6 mm · pozostałe kształty orientacyjne',
+ loze_dolot:'BMW 11 12 1 740 428 · ETK poz. 2 · 7 podpór, 12 otworów popychaczy · szerokość pierwszego łożyska wg TIS 20 mm',
+ loze_wydech:'BMW 11 12 1 436 224 · ETK poz. 2 · 7 podpór, 12 otworów popychaczy · obrys przybliżony',
  tlok:'MAHLE 083 13 00 · wysokość 48,3 mm · od osi sworznia do denka 28,32 mm · sworzeń Ø 22 × 56 mm',
  wal:'BMW TIS · skok 89,6 mm · sześć wykorbień · siedem podpór',
  korba:'Rozstaw osi 135 mm · sworzeń Ø 22 mm',
@@ -1631,7 +1820,7 @@ function sync(){
  $('bay').textContent=state.view==='bay'&&!s?'Sam silnik':'Pod maską';
  for(let [id,m] of [['run','cycle'],['in','inside'],['ex','split']])pressed(id,state.view===m&&!s);
  $('cycle').hidden=!c;$('gapbox').hidden=!['split','bearings'].includes(state.view)||s;
- $('fan-wrap').hidden=c||['inside','drive','induct','bearings'].includes(state.view)||s;
+ $('fan-wrap').hidden=c||['inside','drive','induct','bearings','head'].includes(state.view)||s;
  $('persp-wrap').hidden=s||!['bay','model','induct','coolant'].includes(state.view);$('persp').checked=state.persp;
  $('labels-wrap').hidden=c||s;
  $('fan').checked=state.fan&&!state.hidden.has('went');$('labels').checked=state.labels;
