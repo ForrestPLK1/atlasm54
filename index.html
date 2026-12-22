@@ -41,7 +41,7 @@ button,select,input { font: inherit; }
 #atlas-m54 .dev-tools{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:calc(.65 * var(--unit));border-color:var(--pin)}
 #atlas-m54 .dev-tools .arow{justify-content:flex-end}
 #atlas-m54 .dev-status{grid-column:1/-1;display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px}
-#atlas-m54 #m-dev[aria-pressed=true]{background:light-dark(#e4efff,#203858);color:var(--pin);font-weight:600}
+#atlas-m54 #m-dev[aria-pressed=true],#atlas-m54 #m-high-poly[aria-pressed=true]{background:light-dark(#e4efff,#203858);color:var(--pin);font-weight:600}
 @container(max-width:600px){#atlas-m54 .dev-tools{grid-template-columns:minmax(0,1fr)}#atlas-m54 .dev-tools .arow{justify-content:flex-start}}
 #atlas-m54 .scene{position:relative;min-width:0;touch-action:none;user-select:none;isolation:isolate}
 #atlas-m54 canvas{display:block;width:100%;height:clamp(280px,69cqw,615px);touch-action:none;cursor:grab}
@@ -77,8 +77,8 @@ button,select,input { font: inherit; }
 </div>
 <section class="dev-tools card" id="m-dev-tools" aria-label="Menu deweloperskie części" hidden>
 <label class="field" for="m-dev-search"><span class="form-label">Szukaj części lub ID</span><input id="m-dev-search" class="form-select" type="search" placeholder="np. blok, termostat, pompa…" autocomplete="off"></label>
-<div class="arow"><button type="button" class="btn" id="m-dev-prev">← Poprzednia</button><button type="button" class="btn" id="m-dev-next">Następna →</button></div>
-<div class="dev-status text-small"><span id="m-dev-results" aria-live="polite"></span><span class="text-muted tabular-nums" id="m-dev-meta"></span></div>
+<div class="arow"><button type="button" class="btn" id="m-high-poly" aria-pressed="false" title="Szczegółowa siatka wybranej części">High Poly</button><button type="button" class="btn" id="m-dev-prev">← Poprzednia</button><button type="button" class="btn" id="m-dev-next">Następna →</button></div>
+<div class="dev-status text-small"><span id="m-dev-results" aria-live="polite"></span><span id="m-high-status" role="status" class="text-muted"></span><span class="text-muted tabular-nums" id="m-dev-meta"></span></div>
 </section>
 <div class="scene" id="m-stage">
 <canvas id="m-canvas" role="img" aria-label="Obrotowy model BMW M54B30. Wybierz część z indeksu lub bezpośrednio na modelu."></canvas>
@@ -491,6 +491,7 @@ for(let z of mains)for(let side of pair){
 }
 
 }
+let headHighWorkerSource='';
 def('glowica','Głowica cylindrów','Głowica',[0,142,0],[54,33],'Nad blokiem, pod dwiema listwami łożyskowania wałków i pokrywą.','Odlew z otwartą górą, miskami komór spalania, 24 gniazdami zaworów, sześcioma studzienkami świec, dolotem i wydechem oraz przednią wnęką rozrządu. Rekonstrukcja wg ETK 00012824/00156777 i BMW TIS. Listwy łożyskowania są osobnymi elementami. Dokładne kontury i przebieg kanałów nie są zwymiarowane.','uszcz zawory walki loze_dolot loze_wydech swiece vanos');
 {
 // M54 cylinder head reconstruction, front +Z, exhaust -X, intake +X.
@@ -692,6 +693,108 @@ function netMesh(bounds,step,field,material){
  }
 }
 
+function highNetMesh(bounds,step,field,material,progress){
+ const [x0,x1,y0,y1,z0,z1]=bounds,nx=Math.ceil((x1-x0)/step)+1,ny=Math.ceil((y1-y0)/step)+1,nz=Math.ceil((z1-z0)/step)+1;
+ const sy=nx,sz=nx*ny,values=new Float32Array(2*sz),cells=new Int32Array(2*sz);cells.fill(-1);
+ const dx=(x1-x0)/(nx-1),dy=(y1-y0)/(ny-1),dz=(z1-z0)/(nz-1);
+ function sample(k,base){let z=z0+k*dz;for(let j=0;j<ny;j++){let y=y0+j*dy;for(let i=0;i<nx;i++)values[base+i+j*sy]=field(x0+i*dx,y,z)}}
+ sample(0,0);
+ const cs=[[0,0,0],[1,0,0],[0,1,0],[1,1,0],[0,0,1],[1,0,1],[0,1,1],[1,1,1]],edges=[[0,1],[2,3],[4,5],[6,7],[0,2],[1,3],[4,6],[5,7],[0,4],[1,5],[2,6],[3,7]];
+ const C=new Float64Array(8),eps=.16;
+ part.normal=[];
+ // Regularized dual-contouring vertex: fit tangent planes at edge roots.
+ // The mass point keeps solutions stable on flat faces; clamping confines
+ // the vertex to its own grid cell without rounding away defined edges.
+ for(let k=0;k<nz-1;k++){
+  const cur=(k&1)*sz,other=sz-cur,delta=other-cur,offs=[0,1,sy,sy+1,delta,delta+1,delta+sy,delta+sy+1];
+  sample(k+1,other);cells.fill(-1,cur,cur+sz);
+  for(let j=0;j<ny-1;j++)for(let i=0;i<nx-1;i++){
+  const b=cur+i+j*sy,a=values[b]<0;let mixed=false;
+  for(let n=1;n<8;n++)if((values[b+offs[n]]<0)!==a){mixed=true;break}
+  if(!mixed)continue;
+  for(let n=0;n<8;n++)C[n]=values[b+offs[n]];
+  let u=0,v=0,w=0,n=0,xx=0,xy=0,xz=0,yy=0,yz=0,zz=0,rx=0,ry=0,rz=0;
+  let amin=1,fnx=0,fny=0,fnz=0;
+  for(let [e,f] of edges){
+   if((C[e]<0)===(C[f]<0))continue;
+   let t=C[e]/(C[e]-C[f]),p=cs[e],q=cs[f];
+   let px=p[0]+(q[0]-p[0])*t,py=p[1]+(q[1]-p[1])*t,pz=p[2]+(q[2]-p[2])*t;
+   let err=field(x0+(i+px)*dx,y0+(j+py)*dy,z0+(k+pz)*dz);
+   if(abs(err)>.002){
+    if((err<0)===(C[e]<0))t=t+(1-t)*err/(err-C[f]);else t=t*C[e]/(C[e]-err);
+    t=clamp(t,0,1);px=p[0]+(q[0]-p[0])*t;py=p[1]+(q[1]-p[1])*t;pz=p[2]+(q[2]-p[2])*t;
+   }
+   // Trilinear field derivatives with respect to the cell coordinates.
+   let gx=(1-pz)*((1-py)*(C[1]-C[0])+py*(C[3]-C[2]))+pz*((1-py)*(C[5]-C[4])+py*(C[7]-C[6]));
+   let gy=(1-pz)*((1-px)*(C[2]-C[0])+px*(C[3]-C[1]))+pz*((1-px)*(C[6]-C[4])+px*(C[7]-C[5]));
+   let gz=(1-py)*((1-px)*(C[4]-C[0])+px*(C[5]-C[1]))+py*((1-px)*(C[6]-C[2])+px*(C[7]-C[3]));
+   let l=h3(gx,gy,gz)||1;gx/=l;gy/=l;gz/=l;
+   if(n===0){fnx=gx;fny=gy;fnz=gz}else amin=min(amin,fnx*gx+fny*gy+fnz*gz);
+   let h=gx*px+gy*py+gz*pz;
+   xx+=gx*gx;xy+=gx*gy;xz+=gx*gz;yy+=gy*gy;yz+=gy*gz;zz+=gz*gz;rx+=gx*h;ry+=gy*h;rz+=gz*h;
+   u+=px;v+=py;w+=pz;n++;
+  }
+  if(!n)continue;
+  u/=n;v/=n;w/=n;
+  let reg=.012*n;
+  xx+=reg;yy+=reg;zz+=reg;rx+=reg*u;ry+=reg*v;rz+=reg*w;
+  let A=yy*zz-yz*yz,B=xz*yz-xy*zz,D=xy*yz-xz*yy,E=xx*zz-xz*xz,F=xy*xz-xx*yz,G=xx*yy-xy*xy,det=xx*A+xy*B+xz*D;
+  if(det>1e-10){
+   u=clamp((A*rx+B*ry+D*rz)/det,.001,.999);
+   v=clamp((B*rx+E*ry+F*rz)/det,.001,.999);
+   w=clamp((D*rx+F*ry+G*rz)/det,.001,.999);
+  }
+  let x=x0+(i+u)*dx,y=y0+(j+v)*dy,z=z0+(k+w)*dz;
+  let gx=field(x+eps,y,z)-field(x-eps,y,z),gy=field(x,y+eps,z)-field(x,y-eps,z),gz=field(x,y,z+eps)-field(x,y,z-eps);
+  let ll=h3(gx,gy,gz);
+  // Snap smooth cells to the actual curve/surface (not the sampled voxel).
+  // Do not snap corners: that would round a sharp machined edge.
+  if(amin>.94&&ll>1e-8){
+   let err=field(x,y,z),d=err*2*eps/(ll*ll);
+   if(abs(err)>.004){
+   x=clamp(x-d*gx,x0+(i+.001)*dx,x0+(i+.999)*dx);
+   y=clamp(y-d*gy,y0+(j+.001)*dy,y0+(j+.999)*dy);
+   z=clamp(z-d*gz,z0+(k+.001)*dz,z0+(k+.999)*dz);
+   gx=field(x+eps,y,z)-field(x-eps,y,z);gy=field(x,y+eps,z)-field(x,y-eps,z);gz=field(x,y,z+eps)-field(x,y,z-eps);
+   ll=h3(gx,gy,gz);
+   }
+  }
+  let idx=vertex([x,y,z]);cells[b]=idx;
+  if(ll>1e-8){part.normal[3*idx]=gx/ll;part.normal[3*idx+1]=gy/ll;part.normal[3*idx+2]=gz/ll}
+  else {part.normal[3*idx]=fnx;part.normal[3*idx+1]=fny;part.normal[3*idx+2]=fnz}
+ }
+  if(k>=1)for(let j=1;j<ny-1;j++)for(let i=1;i<nx-1;i++){
+   let b=cur+i+j*sy,a=values[b]<0;
+   if((values[b+1]<0)!==a)connect(b-sy+delta,b+delta,b,b-sy,a);
+   if((values[b+sy]<0)!==a)connect(b-1+delta,b-1,b,b+delta,a);
+   if((values[b+delta]<0)!==a)connect(b-1-sy,b-sy,b,b-1,a);
+  }
+  if((k&15)===0)progress((k+1)/(nz-1));
+ }
+ progress(1);
+ function connect(v0,v1,v2,v3,positive){
+  let a=cells[v0],b=cells[v1],c=cells[v2],d=cells[v3];
+  if(a<0||b<0||c<0||d<0)return;
+  // Choose the shorter diagonal rather than systematic diagonal striping.
+  const xyz=part.xyz;
+  let ac=(xyz[3*a]-xyz[3*c])**2+(xyz[3*a+1]-xyz[3*c+1])**2+(xyz[3*a+2]-xyz[3*c+2])**2;
+  let bd=(xyz[3*b]-xyz[3*d])**2+(xyz[3*b+1]-xyz[3*d+1])**2+(xyz[3*b+2]-xyz[3*d+2])**2;
+  if(!positive){let t=b;b=d;d=t}
+  if(ac<=bd)quad(a,b,c,d,material);else quad(b,c,d,a,material)
+ }
+}
+
+function addValveSeats(n){
+// Installed steel valve seats and guide liners. TIS seat face outside
+// Ø32.4 intake / Ø30.0 exhaust, 45° bevel and nominal width 1.65 mm.
+for(let i of six)for(let side of pair)for(let e of pair){
+ let z=zz(i)+e*17.35,w=unit([side*.31,1,0]),v=[side*18.6,218.7,z],r=side>0?16.2:15,ro=side>0?17.0:15.75;
+ const seatDelta=1.65/Math.sqrt(2);
+ lathe(v,w,[[-1.3,ro],[3.6,ro],[3.6,r-2.0],[seatDelta,r-seatDelta],[0,r],[0,ro]],iron,n,true);
+ // Guide bore nominal Ø6; outer size/working length follow the illustration.
+ lathe(v,w,[[30,5.4],[55,5.4],[55,3],[30,3]],bronze,n/2,true);
+}
+}
 function buildLOD(build){
  let target=part;
  part={xyz:[],tri:[],mat:[]};build(true);
@@ -699,23 +802,11 @@ function buildLOD(build){
 }
 buildLOD(low=>{
  netMesh([-110,110,210,324,-302,305],low?3.2:1.65,headField,al);
-// Installed steel valve seats and guide liners. TIS seat face outside
-// Ø32.4 intake / Ø30.0 exhaust, 45° bevel and nominal width 1.65 mm.
-for(let i of six)for(let side of pair)for(let e of pair){
- let z=zz(i)+e*17.35,w=unit([side*.31,1,0]),v=[side*18.6,218.7,z],r=side>0?16.2:15,ro=side>0?17.0:15.75;
- const seatDelta=1.65/Math.sqrt(2);
- lathe(v,w,[[-1.3,ro],[3.6,ro],[3.6,r-2.0],[seatDelta,r-seatDelta],[0,r],[0,ro]],iron,low?40:96,true);
- // Guide bore nominal Ø6; outer size/working length follow the illustration.
- lathe(v,w,[[30,5.4],[55,5.4],[55,3],[30,3]],bronze,low?20:48,true);
-}
+ addValveSeats(low?40:96);
 });
-// Cam carriers are distinct catalogue positions (#2). Use the current cam
-// axis and journal diameter to keep existing model interfaces unchanged.
-for(let side of pair){
- const intake=side>0,key=intake?'loze_dolot':'loze_wydech';
- def(key,intake?'Listwa łożyskowania wałka dolotowego':'Listwa łożyskowania wałka wydechowego',intake?'Łoże dolot':'Łoże wydech',[side*76,235,0],[side*52,40],'W górnej części głowicy, pod wałkiem rozrządu.','Osobny odlew prowadzący popychacze i dolne półgniazda wałka. Rysunek ETK 00012824, pozycja 2: '+(intake?'11 12 1 740 428':'11 12 1 436 224')+'. Siedem podpór i dwanaście otworów popychaczy; gniazda dopasowano do obecnego modelu wałków.','glowica walki zawory '+(intake?'loze_wydech':'loze_dolot'));
- let cx=side*camX;
- function carrierField(x,y,z){
+function makeCarrierField(side){
+ const cx=side*camX;
+ return function carrierField(x,y,z){
   let X=x-cx,dm=z-mainZ(z),dc=z-chamberZ(z),half=abs(z-273)<16?10:9;
   let d=rb(X,y-294.5,z,27,9.5,284,2.5);
   // Individual half bearing saddles, small paired machined ears and thin webs.
@@ -733,8 +824,48 @@ for(let side of pair){
   }
   return d
  }
+}
+// Cam carriers are distinct catalogue positions (#2). Use the current cam
+// axis and journal diameter to keep existing model interfaces unchanged.
+for(let side of pair){
+ const intake=side>0,key=intake?'loze_dolot':'loze_wydech';
+ def(key,intake?'Listwa łożyskowania wałka dolotowego':'Listwa łożyskowania wałka wydechowego',intake?'Łoże dolot':'Łoże wydech',[side*76,235,0],[side*52,40],'W górnej części głowicy, pod wałkiem rozrządu.','Osobny odlew prowadzący popychacze i dolne półgniazda wałka. Rysunek ETK 00012824, pozycja 2: '+(intake?'11 12 1 740 428':'11 12 1 436 224')+'. Siedem podpór i dwanaście otworów popychaczy; gniazda dopasowano do obecnego modelu wałków.','glowica walki zawory '+(intake?'loze_wydech':'loze_dolot'));
+ const cx=side*camX,carrierField=makeCarrierField(side);
  buildLOD(low=>netMesh([cx-32,cx+32,281,324,-290,290],low?2.45:1.35,carrierField,al));
 }
+
+// Build in a dedicated worker only for the selected DEV part. The ordinary
+// engine mesh, geometry and initial loading path never use the high-poly data.
+headHighWorkerSource=[
+ `"use strict";
+ const {sin,cos,sqrt,abs,min,max,round}=Math,TAU=Math.PI*2,pitch=91,deckY=214,camY=320,camX=46;
+ const Y=[0,1,0],Z=[0,0,1],pair=[-1,1],six=[0,1,2,3,4,5],zz=i=>(2.5-i)*pitch,al=0,iron=3,bronze=6;
+ const add=(a,b)=>a.map((x,i)=>x+b[i]),mul=(a,n)=>a.map(x=>x*n),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],lengthOf=a=>Math.hypot(...a),unit=a=>mul(a,1/(lengthOf(a)||1)),clamp=(n,a,b)=>min(b,max(a,n));
+ let part,local=null;`,
+ ...[h2,h3,chamberZ,mainZ,rb,slot,tubeS,drill].map((fn,i)=>'const '+['h2','h3','chamberZ','mainZ','rb','slot','tubeS','drill'][i]+'='+fn.toString()+';'),
+ 'const cut=(d,h)=>{let b=-h,t=max(1-abs(d-b),0);return max(d,b)+.25*t*t};',
+ ...[vertex,face,quad,strip,polygon,basis,orient,lathe,camWell,headField,makeCarrierField,highNetMesh,addValveSeats].map(fn=>fn.toString()),
+ `onmessage=e=>{
+ let key=e.data.key;
+ try{
+  part={xyz:[],tri:[],mat:[],normal:[]};
+  const progress=f=>postMessage({type:'progress',key,progress:Math.min(.99,f)});
+  if(key==='glowica'){
+   highNetMesh([-110,110,210,324,-302,305],.75,headField,al,progress);
+   addValveSeats(192);
+  }else if(key==='loze_dolot'||key==='loze_wydech'){
+   let side=key==='loze_dolot'?1:-1,cx=side*camX;
+   highNetMesh([cx-32,cx+32,281,324,-290,290],.60,makeCarrierField(side),al,progress);
+  }else throw Error('Unsupported part');
+  let xyz=new Float32Array(part.xyz),normal=new Float32Array(xyz.length),tri=new Uint32Array(part.tri),mat=new Uint8Array(part.mat),vertexMat=new Uint8Array(xyz.length/3);
+  normal.set(part.normal);
+  for(let i=0,j=0;i<tri.length;i+=3,j++){vertexMat[tri[i]]=mat[j];vertexMat[tri[i+1]]=mat[j];vertexMat[tri[i+2]]=mat[j]}
+  part=null;
+  postMessage({type:'done',key,xyz,normal,tri,mat,vertexMat},[xyz.buffer,normal.buffer,tri.buffer,mat.buffer,vertexMat.buffer]);
+ }catch(err){postMessage({type:'error',key,message:String(err&&err.message||err)})}
+ };`
+].join('\n');
+
 }
 def('uszcz','Uszczelka głowicy','Uszczelka',[0,72,0],T,'Na styku bloku i głowicy.','Oddziela komory spalania od kanałów oleju i płynu chłodzącego. Sześć dużych otworów odpowiada cylindrom.','blok glowica');
 for(let i of six){let z=zz(i);ring([0,212,z],Y,45.5,42,4,iron);for(let s of pair){box(s*58,212,z,31,4,91,iron);for(let j of pair)cyl([s*58,214,z+j*32],Y,4.7,1,bk,10)}}
@@ -1530,6 +1661,16 @@ function shown(p){
  if(state.view==='inside')return p.cy>=0||internal.has(p.key);
  return p.key!=='went'||state.fan
 }
+const highKeys=new Set(['glowica','loze_dolot','loze_wydech']);
+const hp={enabled:false,key:'',mesh:null,worker:null,url:'',progress:0,error:'',gpuFailed:false};
+function activeHigh(p){return state.view==='dev'&&state.solo&&hp.enabled&&hp.key===p?.key?hp.mesh:null}
+function renderingMesh(p,quick){
+ if(quick&&p.lod)return p.lod;
+ const g=activeHigh(p);
+ if(!g)return p;
+ if(!g.out){g.out=new Float32Array(g.xyz.length);g.normalOut=new Float32Array(g.xyz.length);g.light=new Float32Array(g.xyz.length)}
+ return g;
+}
 let frontIDs,blockers=[],pixels,depth,ids,behind,saved,curtain=0,W=0,H=0,frame=[],span=1,sceneX=0,sceneY=0;
 function raster(w,h,quick=false,dark=false,rgba){
  W=w;H=h;let size=w*h;if(!depth||depth.length!==size){depth=new Float32Array(size);ids=new Uint8Array(size)}
@@ -1543,7 +1684,7 @@ function raster(w,h,quick=false,dark=false,rgba){
  let fl=1e6,fr=-fl,ft=fl,fb=fr;
  frame=pieces.filter(shown);
  for(let p of frame){
- let geo=quick&&p.lod?p.lod:p,v=geo.xyz,q=geo.out,tf=p.dyn?p.dyn(state.angle):null,dx=(state.view==='bearings'?0:p.dir[0])*ex,hy=(state.view==='bearings'?bearingExplode[p.key]??0:p.dir[1])*ex,dz=(state.view==='bearings'?0:p.dir[2])*ex;
+ let geo=renderingMesh(p,quick),v=geo.xyz,q=geo.out,tf=p.dyn?p.dyn(state.angle):null,dx=(state.view==='bearings'?0:p.dir[0])*ex,hy=(state.view==='bearings'?bearingExplode[p.key]??0:p.dir[1])*ex,dz=(state.view==='bearings'?0:p.dir[2])*ex;
  for(let k=0;k<v.length;k+=3){
  let x=v[k],y=v[k+1],z=v[k+2]+dz;
  if(tf){let x0=x;x=tf[0]*x0-tf[1]*y+tf[2];y=tf[1]*x0+tf[0]*y+tf[3]}
@@ -1571,8 +1712,8 @@ function raster(w,h,quick=false,dark=false,rgba){
  curtain=0;blockers=[];
  if(focus&&!state.solo){frame=frame.filter(p=>p!==focus);if(shown(focus))frame.push(focus)}
  for(let p of frame){
- let geo=quick&&p.lod?p.lod:p,q=geo.out,isSelected=focus===p&&!state.solo,glow=cycling()&&p.cy===state.cyl&&p.key.startsWith('tlok')&&!focus;
- let smooth=geo.normal,lights=geo.light;
+ let geo=renderingMesh(p,quick),q=geo.out,isSelected=focus===p&&!state.solo,glow=cycling()&&p.cy===state.cyl&&p.key.startsWith('tlok')&&!focus;
+ let smooth=geo.normal,lights=geo.light,highDetail=activeHigh(p)===geo;
  if(smooth){
   let nn=geo.normalOut,mat=palette[al];
   for(let k=0;k<smooth.length;k+=3){
@@ -1621,7 +1762,7 @@ function raster(w,h,quick=false,dark=false,rgba){
  let interpolate=smooth&&m===al&&lights[u]+lights[u+1]+lights[u+2]>0&&lights[v]+lights[v+1]+lights[v+2]>0&&lights[c]+lights[c+1]+lights[c+2]>0;
  let r0=rr,g0=gg,b0=bb,ra=0,ga=0,ba=0,rb=0,gb=0,bb2=0;
  if(interpolate){
-  const n=geo.normalOut,blend=t=>{let dot=n[t]*nx+n[t+1]*ny+n[t+2]*nz;return clamp((dot-.15)/.55,0,1)};
+  const n=geo.normalOut,blend=t=>{let dot=n[t]*nx+n[t+1]*ny+n[t+2]*nz;return highDetail?clamp((dot+.1)/.50,0,1):clamp((dot-.15)/.55,0,1)};
   const f0=blend(u),f1=blend(v),f2=blend(c);
   r0=rr+(lights[u]-rr)*f0;g0=gg+(lights[u+1]-gg)*f0;b0=bb+(lights[u+2]-bb)*f0;
   ra=rr+(lights[v]-rr)*f1-r0;ga=gg+(lights[v+1]-gg)*f1-g0;ba=bb+(lights[v+2]-bb)*f1-b0;
@@ -1766,6 +1907,121 @@ function mark(){
  })
  }
 }
+let highGPU=null,highGpuDrawn=false;
+// The isolated high-poly view uses an offscreen WebGL2 renderer if available.
+// The existing 2D canvas is retained for input, normal atlas views and fallback.
+const highVS=`#version 300 es
+precision highp float;
+layout(location=0) in vec3 aPos;
+layout(location=1) in vec3 aNormal;
+layout(location=2) in float aMat;
+uniform mat3 uView;
+uniform vec3 uScale;
+uniform vec3 uOff;
+out vec3 vNormal;
+out vec3 vCamera;
+flat out float vMat;
+void main(){
+ vCamera=uView*aPos;
+ vNormal=uView*aNormal;
+ vMat=aMat;
+ gl_Position=vec4(vCamera*uScale+uOff,1.0);
+}`;
+const highFS=`#version 300 es
+precision highp float;
+in vec3 vNormal;
+in vec3 vCamera;
+flat in float vMat;
+uniform float uDark;
+out vec4 outColor;
+void main(){
+ vec3 geom=cross(dFdx(vCamera),dFdy(vCamera));
+ geom=length(geom)>0.000001?normalize(geom):vec3(0,0,1);
+ if(geom.z<0.0)geom=-geom;
+ vec3 n=geom;
+ if(length(vNormal)>0.02){
+  vec3 smoothN=normalize(vNormal);
+  if(smoothN.z<0.0)smoothN=-smoothN;
+  n=smoothN;
+ }
+ vec3 color=vMat<1.0?vec3(173,183,193):(vMat<5.0?vec3(68,76,88):vec3(165,119,78));
+ float L=max(0.0,dot(n,vec3(-0.44,-0.76,0.47)));
+ float back=max(0.0,dot(n,vec3(0.84,-0.32,0.10)));
+ float base=0.46+uDark*0.045+L*0.49+back*0.23-n.y*0.055;
+ float sh=max(0.0,dot(n,vec3(-0.352,-0.524,0.775)));sh=sh*sh;sh=sh*sh;
+ float spec=13.0*sh+17.0*sh*sh+9.0*pow(1.0-max(0.0,n.z),2.0);
+ outColor=vec4(clamp((color*base+vec3(spec,spec,spec+3.0))/255.0,0.0,1.0),1.0);
+}`;
+function releaseHighGPU(){
+ if(!highGPU)return;
+ const {gl,buffers,vao}=highGPU;
+ if(buffers)for(const b of buffers)gl.deleteBuffer(b);
+ if(vao)gl.deleteVertexArray(vao);
+ highGPU.buffers=null;highGPU.mesh=null;highGPU.vao=null;
+}
+function makeHighGPU(){
+ const canvas=document.createElement('canvas'),gl=canvas.getContext('webgl2',{alpha:true,antialias:true,depth:true,preserveDrawingBuffer:true,premultipliedAlpha:false});
+ if(!gl)throw Error('WebGL2 niedostępne');
+ function shader(kind,source){
+  let sh=gl.createShader(kind);gl.shaderSource(sh,source);gl.compileShader(sh);
+  if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS)){const msg=gl.getShaderInfoLog(sh);gl.deleteShader(sh);throw Error(msg)}
+  return sh;
+ }
+ let vs=shader(gl.VERTEX_SHADER,highVS),fs=shader(gl.FRAGMENT_SHADER,highFS),program=gl.createProgram();
+ gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);
+ gl.deleteShader(vs);gl.deleteShader(fs);
+ if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
+ const uniform={};for(const name of ['uView','uScale','uOff','uDark'])uniform[name]=gl.getUniformLocation(program,name);
+ canvas.addEventListener('webglcontextlost',e=>{
+  e.preventDefault();hp.gpuFailed=true;highGPU=null;syncHigh();request()
+ });
+ return {canvas,gl,program,uniform,mesh:null,buffers:null,vao:null};
+}
+function drawHighGPU(p,mesh,w,h){
+ if(hp.gpuFailed)return false;
+ try{
+  if(!highGPU)highGPU=makeHighGPU();
+  const g=highGPU,{gl,canvas,program,uniform}=g;
+  if(gl.isContextLost())throw Error('WebGL context lost');
+  if(canvas.width!==w)canvas.width=w;if(canvas.height!==h)canvas.height=h;
+  if(g.mesh!==mesh){
+   releaseHighGPU();
+   g.vao=gl.createVertexArray();g.buffers=[];gl.bindVertexArray(g.vao);
+   for(const [loc,arr,size,type] of [[0,mesh.xyz,3,gl.FLOAT],[1,mesh.normal,3,gl.FLOAT],[2,mesh.vertexMat,1,gl.UNSIGNED_BYTE]]){
+    const b=gl.createBuffer();g.buffers.push(b);gl.bindBuffer(gl.ARRAY_BUFFER,b);
+    gl.bufferData(gl.ARRAY_BUFFER,arr,gl.STATIC_DRAW);gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,size,type,false,0,0);
+   }
+   const b=gl.createBuffer();g.buffers.push(b);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,b);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,mesh.tri,gl.STATIC_DRAW);
+   if(gl.getError()!==gl.NO_ERROR)throw Error('Nie można załadować siatki do GPU');
+   g.mesh=mesh;
+  }
+  let a=state.yaw*R,b=state.pitch*R,ca=cos(a),sa=sin(a),sb=sin(b),cb=cos(b);
+  // Match the standard viewer fit and panning; only the tessellation changes.
+  let lx=Infinity,rx=-Infinity,ty=Infinity,dy=-Infinity,zlo=Infinity,zhi=-Infinity;
+  let v=p.xyz;
+  for(let k=0;k<v.length;k+=3){
+   let x=v[k],y=v[k+1],z=v[k+2],l=x*sa+z*ca,u=x*ca-z*sa,t=l*sb-y*cb,dep=l*cb+y*sb;
+   lx=min(lx,u);rx=max(rx,u);ty=min(ty,t);dy=max(dy,t);zlo=min(zlo,dep);zhi=max(zhi,dep)
+  }
+  let fit=min(w*.90/max(1,rx-lx),h*.89/max(1,dy-ty))*state.zoom;
+  let ox=w*(.5+state.px)-fit*(rx+lx)/2,oy=h*(.49+state.py)-fit*(ty+dy)/2;
+  let zextent=max(1,(zhi-zlo)/2)*1.12,zmid=(zhi+zlo)/2;
+  gl.viewport(0,0,w,h);gl.clearColor(0,0,0,0);gl.clearDepth(1);
+  gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.disable(gl.CULL_FACE);gl.disable(gl.BLEND);
+  gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(program);gl.bindVertexArray(g.vao);
+  gl.uniformMatrix3fv(uniform.uView,false,new Float32Array([ca,sa*sb,sa*cb,0,-cb,sb,-sa,ca*sb,ca*cb]));
+  gl.uniform3f(uniform.uScale,2*fit/w,-2*fit/h,-1/zextent);
+  gl.uniform3f(uniform.uOff,2*ox/w-1,1-2*oy/h,zmid/zextent);
+  gl.uniform1f(uniform.uDark,darkUI?1:0);
+  gl.drawElements(gl.TRIANGLES,mesh.tri.length,gl.UNSIGNED_INT,0);gl.flush();
+  if(gl.getError()!==gl.NO_ERROR)throw Error('Błąd renderowania GPU');
+  ctx.clearRect(0,0,w,h);ctx.drawImage(canvas,0,0);highGpuDrawn=true;
+  return true;
+ }catch(e){
+  hp.gpuFailed=true;releaseHighGPU();syncHigh();return false;
+ }
+}
+
 function draw(quick=false){
 
  let rec=cn.getBoundingClientRect();
@@ -1775,6 +2031,14 @@ function draw(quick=false){
  let factor=quick?min(1,630/artW):detailed?min(2.5,max(2,win.devicePixelRatio||1),2200/artW):min(2.2,max(1.6,win.devicePixelRatio||1),1430/artW);
  let w=round(artW*factor),h=round(artH*factor);ratio=w/artW;
  if(cn.width!==w||cn.height!==h){cn.width=w;cn.height=h;cached=null}
+ highGpuDrawn=false;
+ let selected=byKey[state.sel],high=activeHigh(selected);
+ if(high&&drawHighGPU(selected,high,w,h)){
+  labels=[];$('ghost').hidden=true;$('reveal').hidden=true;
+  $('zoom').textContent=round(state.zoom*100)+'%';
+  $('plus').disabled=state.zoom>=4.5;$('minus').disabled=state.zoom<=.6;
+  return
+ }
  if(!cached)cached=ctx.createImageData(w,h);
  raster(w,h,quick,darkUI,cached.data);
  ctx.putImageData(cached,0,0);
@@ -1799,6 +2063,52 @@ function request(quick=false){
  if(quick&&!playing)settle=setTimeout(()=>{if(!playing)request(false)},155)
 }
 
+function currentHighKey(){return state.view==='dev'&&state.solo&&highKeys.has(state.sel)?state.sel:''}
+function syncHigh(){
+ const key=currentHighKey(),btn=$('high-poly'),status=$('high-status'),p=byKey[state.sel];
+ btn.disabled=!key;btn.setAttribute('aria-pressed',String(!!(key&&hp.enabled)));
+ let mesh=hp.key===key&&hp.enabled?hp.mesh:null;
+ if(!key)status.textContent=state.view==='dev'?'High Poly: dla głowicy i dwóch listew łożyskowania':'';
+ else if(!hp.enabled)status.textContent='High Poly: wyłączone';
+ else if(hp.error)status.textContent='High Poly niedostępne: '+hp.error;
+ else if(hp.worker)status.textContent='High Poly: generowanie '+round(hp.progress*100)+'% · zwykły model dostępny';
+ else if(mesh)status.textContent='High Poly · '+(hp.gpuFailed?'CPU':'pełna siatka');
+ else status.textContent='High Poly: przygotowanie';
+ if(state.view==='dev'&&p)$('dev-meta').textContent='ID: '+p.key+' · '+(mesh?mesh.mat:p.mat).length.toLocaleString('pl-PL')+' trójkątów';
+}
+function closeHighWorker(){
+ if(hp.worker){hp.worker.terminate();hp.worker=null}
+ if(hp.url){URL.revokeObjectURL(hp.url);hp.url=''}
+}
+function stopHigh(drop=true){
+ closeHighWorker();
+ if(drop){hp.mesh=null;hp.key='';hp.progress=0;hp.error='';releaseHighGPU()}
+}
+function ensureHigh(){
+ let key=currentHighKey();
+ if(!hp.enabled||!key){
+  if(!hp.enabled&&key===hp.key&&hp.mesh){releaseHighGPU();syncHigh();return}
+  stopHigh();syncHigh();return
+ }
+ if(hp.key===key&&(hp.worker||hp.mesh)){syncHigh();return}
+ stopHigh();hp.key=key;hp.progress=0;hp.error='';hp.gpuFailed=false;
+ try{
+  if(typeof Worker==='undefined')throw Error('brak obsługi Web Worker');
+  hp.url=URL.createObjectURL(new Blob([headHighWorkerSource],{type:'text/javascript'}));
+  const w=new Worker(hp.url);hp.worker=w;
+  w.onmessage=e=>{
+   if(hp.worker!==w||hp.key!==key)return;
+   let message=e.data;if(message.key!==key)return;
+   if(message.type==='progress'){hp.progress=message.progress;syncHigh();return}
+   closeHighWorker();
+   if(message.type==='done'){hp.mesh=message;hp.progress=1;syncHigh();request()}
+   else {hp.error=message.message||'błąd generowania';syncHigh()}
+  };
+  w.onerror=e=>{if(hp.worker!==w)return;closeHighWorker();hp.error=e.message||'błąd generowania';syncHigh()};
+  w.postMessage({key});
+ }catch(e){closeHighWorker();hp.error=e.message||String(e)}
+ syncHigh();
+}
 const view=$('view'),index=$('part'),selCyl=[],intro='Obrót przeciągnięciem · zoom kółkiem lub dwoma palcami';
 const button=(caption,fn)=>{let b=document.createElement('button');b.type='button';b.className='btn';b.textContent=caption;b.onclick=fn;return b};
 let devReturnView='model',lastDevKey='',devMatches=pieces.slice();
@@ -1822,7 +2132,7 @@ function filterDev(){
 function selectDev(k){
  const p=byKey[k];if(!p){sync();return}
  if(!devMatches.includes(p)){$('dev-search').value='';devMatches=pieces.slice();fillIndex(devMatches)}
- pause();state.sel=p.key;lastDevKey=p.key;state.solo=true;state.hidden.clear();state.explode=0;state.angle=0;setPose(p.view);sync();request();
+ pause();state.sel=p.key;lastDevKey=p.key;state.solo=true;state.hidden.clear();state.explode=0;state.angle=0;setPose(p.view);sync();ensureHigh();request();
 }
 function stepDev(dir){
  if(!devMatches.length)return;
@@ -1906,6 +2216,7 @@ function sync(){
   $('dev-results').textContent=devMatches.length?(i>=0?'Pozycja '+(i+1)+' z '+devMatches.length:'Wybierz część z '+devMatches.length+' wyników'):'Brak pasujących części';
   $('dev-prev').disabled=$('dev-next').disabled=!devMatches.length;
   $('dev-meta').textContent=p?'ID: '+p.key+' · '+p.mat.length.toLocaleString('pl-PL')+' trójkątów':'';
+  syncHigh();
  }
  $('close').hidden=d;$('solo').hidden=d;
  $('bay').textContent=state.view==='bay'&&!s?'Sam silnik':'Pod maską';
@@ -1940,7 +2251,7 @@ function mode(k){
   state.view='dev';state.back=null;$('dev-search').value='';devMatches=pieces.slice();fillIndex(devMatches);
   selectDev(initial);return;
  }
- if(developing()){$('dev-search').value='';devMatches=pieces.slice();fillIndex()}
+ if(developing()){$('dev-search').value='';devMatches=pieces.slice();fillIndex();stopHigh()}
  pause();state.view=k;state.back=null;setPose(presets[k]);state.solo=false;state.sel='';state.hidden.clear();state.fan=k==='bay'||k==='coolant';
  state.explode=k==='bearings'?.85:k==='split'?.74:0;
  if(k==='cycle'){state.angle=0;state.cyl=0;pause()}
@@ -1975,6 +2286,7 @@ function choose(k,orientPart=false){
 view.onchange=()=>mode(view.value);
 index.onchange=()=>choose(index.value,true);
 $('dev').onclick=()=>mode(developing()?devReturnView:'dev');
+$('high-poly').onclick=()=>{if(!currentHighKey())return;hp.enabled=!hp.enabled;ensureHigh();request()};
 $('dev-search').oninput=filterDev;
 $('dev-search').onkeydown=e=>{if(e.key==='Enter'&&developing()){e.preventDefault();if(devMatches.length)selectDev(devMatches[0].key)}};
 $('dev-prev').onclick=()=>stepDev(-1);$('dev-next').onclick=()=>stepDev(1);
@@ -2014,6 +2326,7 @@ function zoom(f,x=.5,y=.5){
 $('plus').onclick=()=>zoom(1.25);$('minus').onclick=()=>zoom(.8);
 function client(e){let r=cn.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]}
 function hit(x,y){
+ if(highGpuDrawn&&state.solo)return state.sel;
  if(!ids)return '';
  let l=labels.find(o=>(x>=o.x-4&&x<=o.x+o.w+4&&y>=o.y&&y<=o.y+o.h)||Math.hypot(x-o.px,y-o.py)<9);if(l)return l.key;
  let i=round(x*ratio),j=round(y*ratio);if(i<0||j<0||i>=W||j>=H)return '';
