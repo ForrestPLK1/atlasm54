@@ -118,8 +118,8 @@ button,select,input { font: inherit; }
 <script src="assets/head-cad-data-0.js"></script>
 <script src="assets/head-cad-data-1.js"></script>
 <script src="assets/head-cad-data-2.js"></script>
+<script src="assets/head-cad-data-3.js"></script>
 <script src="assets/head-cad-packed.js"></script>
-<script src="assets/timing-cad-data-0.js"></script>
 <script src="assets/timing-cad-packed.js"></script>
 <script src="assets/intake-cad-data-0.js"></script>
 <script src="assets/intake-cad-data-1.js"></script>
@@ -127,10 +127,22 @@ button,select,input { font: inherit; }
 <script src="assets/intake-cad-data-3.js"></script>
 <script src="assets/intake-cad-data-4.js"></script>
 <script src="assets/intake-cad-packed.js"></script>
+<script src="assets/uszcz-cad-packed.js"></script>
+<script src="assets/lancuch-cad-packed.js"></script>
+<script src="assets/vanos-cad-packed.js"></script>
+<script src="assets/disa-cad-packed.js"></script>
+<script src="assets/przep-cad-packed.js"></script>
+<script src="assets/guma-cad-packed.js"></script>
+<script src="assets/icv-cad-packed.js"></script>
+<script src="assets/maf-cad-packed.js"></script>
+<script src="assets/airbox-cad-packed.js"></script>
+<script src="assets/wkladpow-cad-packed.js"></script>
+<script src="assets/klapafil-cad-packed.js"></script>
+<script src="assets/kanal-cad-packed.js"></script>
 <script>
 (async()=>{
 "use strict";
-await Promise.all([globalThis.ATLAS_CAD_READY,globalThis.ATLAS_HEAD_READY,globalThis.ATLAS_TIMING_READY,globalThis.ATLAS_INTAKE_READY]);
+await Promise.all([globalThis.ATLAS_CAD_READY,globalThis.ATLAS_HEAD_READY,globalThis.ATLAS_TIMING_READY,globalThis.ATLAS_INTAKE_READY,globalThis.ATLAS_USZCZ_READY,globalThis.ATLAS_LANCUCH_READY,globalThis.ATLAS_VANOS_READY,globalThis.ATLAS_DISA_READY,globalThis.ATLAS_PRZEP_READY,globalThis.ATLAS_GUMA_READY,globalThis.ATLAS_ICV_READY,globalThis.ATLAS_MAF_READY,globalThis.ATLAS_AIRBOX_READY,globalThis.ATLAS_WKLADPOW_READY,globalThis.ATLAS_KLAPAFIL_READY,globalThis.ATLAS_KANAL_READY]);
 const TAU=Math.PI*2, R=Math.PI/180, {sin,cos,sqrt,abs,min,max,round}=Math;
 const axes=[[1,0,0],[0,1,0],[0,0,1]],X=axes[0],Y=axes[1],Z=axes[2];
 const add=(a,b)=>a.map((x,i)=>x+b[i]),mul=(a,n)=>a.map(x=>x*n),sub=(a,b)=>add(a,mul(b,-1)),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],lengthOf=a=>Math.hypot(...a),unit=a=>mul(a,1/(lengthOf(a)||1)),clamp=(n,a,b)=>min(b,max(a,n)),mix=(a,b,t)=>add(a,mul(sub(b,a),t));
@@ -907,7 +919,7 @@ function buildLOD(build){
  target.lod=part;part=target;build(false)
 }
 const headCAD=loadCAD(part,globalThis.ATLAS_CAD_HEAD,
- 'Głowica CAD B-Rep: odlew aluminiowy, 24 gniazda zaworowe i 24 prowadnice jako oddzielne bryły, komory spalania, kanały dolotowe i wydechowe, otwarta galeria wałków, płaszczyzna i otwory mocujące. Zaokrąglenia CAD, teselacja 0,015 mm. Kontury i kanały bez danych fabrycznych są przybliżone.',
+ 'Głowica CAD B-Rep: odlew aluminiowy, 24 gniazda zaworowe i 24 prowadnice jako oddzielne bryły, komory spalania, kanały dolotowe i wydechowe, otwarta galeria wałków, płaszczyzna, otwory mocujące i zintegrowana przednia komora rozrządu. Zaokrąglenia CAD, teselacja 0,015 mm. Kontury i kanały bez danych fabrycznych są przybliżone.',
  'assets/M54B30-head.step.zip');
 if(!headCAD)buildLOD(low=>{
  netMesh([-110,110,210,324,-302,305],low?3.2:1.65,headField,al);
@@ -977,7 +989,13 @@ headHighWorkerSource=[
 
 }
 def('uszcz','Uszczelka głowicy','Uszczelka',[0,72,0],T,'Na styku bloku i głowicy.','Oddziela komory spalania od kanałów oleju i płynu chłodzącego. Sześć dużych otworów odpowiada cylindrom.','blok glowica');
+{
+const cadOK=loadCAD(part,globalThis.ATLAS_CAD_USZCZ,'Uszczelka CAD wraz z oknem komory rozrządu. Kontur i niezwymiarowane wymiary są rekonstrukcją atlasową, nie OEM.','assets/M54B30-uszcz.step.zip');
+if(!cadOK){
 for(let i of six){let z=zz(i);ring([0,212,z],Y,45.5,42,4,iron);for(let s of pair){box(s*58,212,z,31,4,91,iron);for(let j of pair)cyl([s*58,214,z+j*32],Y,4.7,1,bk,10)}}
+}
+}
+
 def('pokrywa','Pokrywa zaworów','Pokrywa',[0,338,0],[-45,42],'Na wierzchu głowicy, pod osłoną cewek.','Osłania rozrząd i zatrzymuje olej. W przedniej części pokrywy jest przyłącze przewodu odmy.','oslona korek odma');
 for(let [y,w,h,m] of [[320,216,7,ru],[329,217,14,bk],[349,201,31,bk],[366,190,12,mid]])box(0,y,11,w,h,603,m,14);
 for(let i=0;i<=6;i++)for(let s of pair){let z=273-i*91;cyl([99*s,344,z],Y,11,26,bk,16);bolt([99*s,358,z],Y,6);box(99*s,341,z-14,6,14,10,mid,2)}
@@ -1013,7 +1031,7 @@ circle([-38,421,222],Y,34,22,c=>cyl(c,Y,2,8,bk,6));box(-38,431,222,59,8,12,mid,3
 box(-38,435,222,22,1,8,gold,2);box(-27,435,219,8,1,4,gold,1);
 def('dekiel','Przednia obudowa rozrządu','Obudowa',[0,0,175],F,'Na czole bloku i głowicy, za osprzętem.','Osłania napęd łańcuchowy. Przed nią znajdują się m.in. koło wału, pompa wody i termostat.','lancuch pompa tlumik');
 {
-const timingCAD=loadCAD(part,globalThis.ATLAS_CAD_TIMING,'Rekonstrukcja dolnej obudowy rozrządu 11141436720: odlew CAD z tylną wnęką, otworem pompy wody, gniazdem uszczelniacza 48×65×10 mm, oddzielnym uszczelniaczem oraz 14 otworami M6. Obrys, żebra i położenia mocowań są szacowane na podstawie katalogu i modelu atlasu.','assets/M54B30-timing.step.zip');
+const timingCAD=loadCAD(part,globalThis.ATLAS_CAD_TIMING,'Rekonstrukcja dolnej obudowy rozrządu 11141436720: odlew CAD z tylną wnęką, otworem pompy wody, gniazdem uszczelniacza 48×65×10 mm, oddzielnym uszczelniaczem oraz 14 otworami M6 oraz poszerzoną wnęką zgodną z przebiegiem łańcucha. Obrys, żebra i położenia mocowań są szacowane na podstawie katalogu i modelu atlasu.','assets/M54B30-timing.step.zip');
 if(!timingCAD){
 plate([-12,131,313],Z,170,338,32,al,26);plate([-12,125,331],Z,136,274,7,cast,23);
 for(let s of pair)for(let y of [12,74,135,192,260]){let x=s*74-10;cyl([x,y,329],Z,11,15,al,16);bolt([x,y,337])}
@@ -1083,6 +1101,9 @@ for(let i of six)for(let s of pair)for(let k of pair){
  let [u,v]=basis(w),path=[];for(let j=0;j<=60;j++)path.push(orient(add(a,mul(w,37+32*j/60)),u,v,j*TAU/10,10));
  tube(path,2.18,iron,6,1)}
 def('lancuch','Łańcuchy i koła rozrządu','Łańcuchy',[0,132,90],[17,7],'Z przodu silnika, pod obudową rozrządu.','Długi łańcuch napędza wałek wydechowy od wału korbowego. Krótki łączy wałki w głowicy.','wal walki vanos');
+{
+const cadOK=loadCAD(part,globalThis.ATLAS_CAD_LANCUCH,'Rekonstrukcja dwóch łańcuchów rolkowych i czterech kół zębatych w CAD: osobne ogniwa i rolki, estymowany skok oraz wspólne osie kół. Kontur i niezwymiarowane wymiary są rekonstrukcją atlasową, nie OEM.','assets/M54B30-lancuch.step.zip');
+if(!cadOK){
 for(let [x,y,z,r] of [[0,0,302,19],[-46,320,302,38],[-46,320,282,37],[46,320,282,37]]){
  cyl([x,y,z],Z,r,13,st,32,2);cyl([x,y,z+7],Z,r*.78,3,iron,28);boltRing([x,y,z+9],Z,r*.55,5,3);cyl([x,y,z+10],Z,r*.27,5,al,16);
  circle([x,y,z],Z,r,round(r*.75),(c,t)=>plate(c,Z,6,5,12,mid,0,t))}
@@ -1095,7 +1116,13 @@ function drive(path,z,wd,m,link=false){
  }}
 drive([[0,0,21,186,371],[-46,320,40,11,186]],302,15,bronze,true);
 drive([[-46,320,39,90,270],[46,320,39,270,450]],282,15,bronze,true);
+}
+}
+
 def('vanos','Podwójny VANOS','VANOS',[0,247,193],[0,28],'Na czole głowicy, nad termostatem.','Ciśnienie oleju przesuwa tłoki nastawników. Wielowypusty śrubowe zamieniają ten ruch na zmianę położenia obu wałków względem kół rozrządu.','walki cmins cmex lancuch filtr');
+{
+const cadOK=loadCAD(part,globalThis.ATLAS_CAD_VANOS,'Odlew CAD podwójnego VANOS-u z dwiema komorami nastawników, pokrywami, tłokami i elektrozaworami. Kontur i niezwymiarowane wymiary są rekonstrukcją atlasową, nie OEM.','assets/M54B30-vanos.step.zip');
+if(!cadOK){
 plate([0,320,337],Z,219,94,46,al,23);
 for(let s of pair){
  let x=s*49;lathe([x,320,358],Z,[[-13,48],[6,48],[10,42],[22,40],[27,34]],al,32);
@@ -1104,10 +1131,13 @@ for(let s of pair){
  box(s*140,326,337,17,29,23,bk,2)}
 for(let x of [-88,-36,36,88])bolt([x,277,360],Z,4)
 
+}
+}
+
 grp=3;
 def('dolot','Kolektor dolotowy','Kolektor',[230,115,0],I,'Sześć łukowatych kanałów po stronie alternatora.','Rozdziela powietrze między cylindry. Wewnątrz znajduje się układ rezonansowy o zmiennej konfiguracji.','disa przep odma stuk');
 {
-const intakeCAD=loadCAD(part,globalThis.ATLAS_CAD_INTAKE,'Rekonstrukcja kolektora 11617525753 w geometrii CAD: wspólna komora, sześć pustych kanałów o krzywoliniowych powierzchniach, dopasowane wloty do głowicy, dziewięć otworów M7, gniazda wtryskiwaczy, wlot przepustnicy i otwór DISA. Kształt i niepotwierdzone wymiary są przybliżone; brak dokumentacji fabrycznej wnętrza.','assets/M54B30-intake.step.zip');
+const intakeCAD=loadCAD(part,globalThis.ATLAS_CAD_INTAKE,'Rekonstrukcja kolektora 11617525753 w geometrii CAD: wspólna komora, sześć pustych kanałów o krzywoliniowych powierzchniach, dopasowane wloty do głowicy, dziewięć otworów M7, gniazda wtryskiwaczy, wlot przepustnicy, port obiegu ICV i otwór DISA. Kształt i niepotwierdzone wymiary są przybliżone; brak dokumentacji fabrycznej wnętrza.','assets/M54B30-intake.step.zip');
 if(!intakeCAD){
 loft([[154,165,-22,104,436,35],[160,177,-22,128,463,41],[160,206,-22,132,474,43],[158,252,-22,130,480,42],[156,276,-22,105,467,33]],Y,bk);
 for(let z of [-219,-175,-117,-54,8,72,131,184])plate([195,218,z],Z,63,90,7,mid,12,.05);
@@ -1125,21 +1155,45 @@ for(let z of [-155,0,131])box(11,371,z,20,19,8,iron,2)
 }
 }
 def('disa','Klapa DISA z siłownikiem','DISA',[369,116,20],[94,12],'Na zewnętrznej ścianie kolektora, powyżej przepustnicy.','Klapa przełącza połączenie między kanałami rezonansowymi. Przy niższych obrotach pomaga zwiększyć moment, przy wyższych ułatwia przepływ.','dolot przep');
+{
+const cadOK=loadCAD(part,globalThis.ATLAS_CAD_DISA,'Korpus CAD DISA, kołnierz i oddzielna klapa rezonansowa. Kontur i niezwymiarowane wymiary są rekonstrukcją atlasową, nie OEM.','assets/M54B30-disa.step.zip');
+if(!cadOK){
 plate([303,253,2],X,139,74,24,ru,10);plate([318,256,2],X,122,56,22,bk,9);cyl([341,246,30],X,36,47,bk,32,5);cyl([365,246,30],X,32,6,mid,28,2);cyl([369,246,30],X,28,4,bk,28);
 for(let z of [-52,58])bolt([332,270,z],X,4);box(338,263,-48,32,25,48,mid,4);
 box(258,251,-7,84,54,4,bronze,2);cyl([255,251,-6],X,4,95,st,12);
+}
+}
+
 def('przep','Przepustnica elektroniczna','Przepustnica',[335,-69,0],[82,-13],'Pod modułem DISA, u wejścia do kolektora.','Silnik elektryczny obraca klapę zgodnie z żądaniem sterownika. M54 korzysta z elektronicznego pedału gazu.','guma icv disa');
+{
+const cadOK=loadCAD(part,globalThis.ATLAS_CAD_PRZEP,'Kadłub przepustnicy CAD z przelotowym otworem, klapą, wałkiem oraz silnikiem. Kontur i niezwymiarowane wymiary są rekonstrukcją atlasową, nie OEM.','assets/M54B30-przep.step.zip');
+if(!cadOK){
 plate([282,166,43],X,103,102,18,al,9);ring([315,166,43],X,46,37,56,al,32);
 ring([339,166,43],X,48,37,9,ed,32);cyl([324,166,43],unit([1,.3,0]),36,3,gold,28);rod([327,166,4],[327,166,82],4,st);
 cyl([310,159,-21],Y,24,79,mid,20,3);for(let y of [125,207])for(let z of [1,85])bolt([293,y,z],X,4);
+}
+}
+
 def('guma','Przewód dolotowy','Przewód',[447,-80,164],[60,13],'Od przepływomierza do przepustnicy, obok alternatora.','Elastyczne kolanko prowadzi powietrze do przepustnicy. Mniejsza odnoga zasila zawór biegu jałowego.','przep icv maf');
+{
+const cadOK=loadCAD(part,globalThis.ATLAS_CAD_GUMA,'Dwa wydrążone kolanka CAD, połączenie z MAF, odgałęzienie ICV i opaski. Kontur i niezwymiarowane wymiary są rekonstrukcją atlasową, nie OEM.','assets/M54B30-guma.step.zip');
+if(!cadOK){
 tube([[341,166,43],[388,165,52],[414,174,94],[416,204,165],[416,221,233]],42,ru,28,5);
 for(let i=0;i<10;i++)cyl([416,189+i*3.1,129+i*8.3],unit([0,.36,1]),45.5,4,bk,26);
 for(let z of [220,227])cyl([416,220,z],Z,45,5,al,28);
 ring([416,223,236],Z,44,37,13,bk);cyl([416,223,242],Z,37,1,ru,32);
 cyl([353,166,43],X,44,12,st,28);tube([[388,170,75],[368,125,94],[301,119,63],[266,136,18]],13,ru);
+}
+}
+
 def('icv','Zawór biegu jałowego','Zawór jałowy',[302,-121,-134],[116,-20],'Pod kolektorem, obok korpusu przepustnicy.','Dawkuje powietrze omijające przepustnicę. Sterownik koryguje nim m.in. obroty biegu jałowego.','guma przep');
+{
+const cadOK=loadCAD(part,globalThis.ATLAS_CAD_ICV,'Zawór biegu jałowego CAD z połączonymi kanałami. Kontur i niezwymiarowane wymiary są rekonstrukcją atlasową, nie OEM.','assets/M54B30-icv.step.zip');
+if(!cadOK){
 cyl([248,145,-31],Z,23,108,al,24,3);cyl([248,145,-83],Z,20,31,bk,20);box(248,145,-105,28,29,25,ru,5);cyl([248,174,1],Y,14,40,st,16);cyl([248,145,-45],Z,25,22,ru,20)
+}
+}
+
 def('listwa','Listwa paliwowa','Listwa',[133,286,0],T,'Wzdłuż głowicy, pod węższą osłoną przy dolocie.','Doprowadza benzynę pod ciśnieniem do sześciu wtryskiwaczy.','wtrysk dolot oslonalistwy');
 local=vehicle;
 cyl([-45,348,0],Z,13,514,st,12,2);cyl([-45,348,257],Z,8,18,bk,12);for(let i of six)cyl([-45,339,zz(i)],Y,10,24,al,16);
@@ -1525,16 +1579,27 @@ def('cztemp','Czujnik temperatury na wylocie chłodnicy','Czujnik płynu',[-315,
 cyl([-311,57,466],Z,25,39,bk,20);cyl([-319,79,466],Y,12,43,mid,16);box(-319,102,466,25,29,24,ru,4);
 tube([[-316,105,467],[-343,136,459],[-360,198,471],[-358,289,454]],4,ru,9)
 def('maf','Przepływomierz powietrza (MAF)','Przepływomierz',[387,142,214],[60,45],'Między obudową filtra powietrza a gumowym przewodem do przepustnicy.','Mierzy masę powietrza zasysanego przez silnik. Sterownik używa tej informacji do obliczania dawki benzyny.','klapafil wkladpow guma przep');
+{
+const cadOK=loadCAD(part,globalThis.ATLAS_CAD_MAF,'Przepływomierz CAD z otwartym torem powietrza i obudową elektroniki. Kontur i niezwymiarowane wymiary są rekonstrukcją atlasową, nie OEM.','assets/M54B30-maf.step.zip');
+if(!cadOK){
 tube([[339,232,236],[340,242,251],[342,287,263],[347,341,274],[352,356,301]],46,bk,26);
 for(let p of [[339,234,240],[342,282,260],[345,323,270],[348,344,277]])cyl(p,unit([.08,p[1]>251?1:.75,p[1]>251?.34:1]),49,6,p[1]>240&&p[1]<330?mid:st,32);
 box(338,307,225,47,38,34,mid,6);box(365,312,219,43,21,28,ru,3);
 tube([[382,312,222],[406,301,218],[395,254,175],[368,200,119]],5,ru,9)
+}
+}
+
 def('airbox','Dolna obudowa filtra powietrza','Obudowa dolotu',[482,214,177],[53,44],'Z przodu komory po stronie dolotu, za zbiornikiem wyrównawczym.','Powietrze z kanału nad chłodnicą trafia do komory pod wkładem, a po oczyszczeniu płynie do przepływomierza.','kanal wkladpow klapafil maf');
+{
+const cadOK=loadCAD(part,globalThis.ATLAS_CAD_AIRBOX,'Dolna, wydrążona komora filtra CAD z wlotem i gniazdem wkładu. Kontur i niezwymiarowane wymiary są rekonstrukcją atlasową, nie OEM.','assets/M54B30-airbox.step.zip');
+if(!cadOK){
 loft([[365,117,389,192,121,17],[364,188,391,241,179,17],[364,232,391,262,197,17]],Y,bk);
 for(let s of pair){box(364+s*128,275,391,7,93,196,bk,4);box(364,275,391+s*96,259,92,7,bk,4);box(364+s*129,319,391,13,9,203,mid,5);box(364,319,391+s*98,267,9,10,mid,4)}
 for(let x of [236,492])for(let z of [317,386,461]){box(x,301,z,17,22,18,iron,4);cyl([x,312,z],Z,4,17,st,14)}
 for(let z of [331,454]){plate([517,278,z],Y,60,37,8,bk,11);bolt([531,284,z],Y,6)}
-def('wkladpow','Wkład filtra powietrza','Wkład powietrza',[400,311,217],[18,72],'Pod żebrowaną pokrywą przed przepływomierzem.','Papierowe fałdy zwiększają powierzchnię filtra. Elastyczna ramka oddziela brudną stronę obudowy od czystej.','klapafil airbox maf');
+}
+}
+
 function paperPanel(x,y,z,w,d,h,n,seal,fold){
  for(let s of pair){box(x+s*(w/2-3),y,z,6,h,d,seal,1);box(x,y,z+s*(d/2-3),w-10,h,6,seal,1)}
  let old;
@@ -1542,17 +1607,36 @@ function paperPanel(x,y,z,w,d,h,n,seal,fold){
  let a=x-w/2+5+(w-10)*j/(2*n),b=y+(j%2?1:-1)*(h/2-1);
  let row=pair.map(s=>vertex([a,b,z+s*(d/2-5)]));if(old)strip(old,row,fold,false);old=row
  }}
+def('wkladpow','Wkład filtra powietrza','Wkład powietrza',[400,311,217],[18,72],'Pod żebrowaną pokrywą przed przepływomierzem.','Papierowe fałdy zwiększają powierzchnię filtra. Elastyczna ramka oddziela brudną stronę obudowy od czystej.','klapafil airbox maf');
+{
+const cadOK=loadCAD(part,globalThis.ATLAS_CAD_WKLADPOW,'Ramka i rzeczywista pofałdowana bryła filtra w CAD. Kontur i niezwymiarowane wymiary są rekonstrukcją atlasową, nie OEM.','assets/M54B30-wkladpow.step.zip');
+if(!cadOK){
 paperPanel(364,290,391,243,178,58,47,cu,15);
+}
+}
+
 def('klapafil','Górna pokrywa filtra powietrza','Filtr powietrza',[423,416,192],[17,75],'Żebrowana część obudowy po prawej stronie widoku od przodu.','Po wybraniu „Ukryj część” zobaczysz prostokątny wkład. Z tyłu pokrywy wychodzi króciec przepływomierza.','wkladpow airbox maf kanal');
+{
+const cadOK=loadCAD(part,globalThis.ATLAS_CAD_KLAPAFIL,'Żebrowana, wydrążona górna pokrywa airboxa CAD z króćcem MAF. Kontur i niezwymiarowane wymiary są rekonstrukcją atlasową, nie OEM.','assets/M54B30-klapafil.step.zip');
+if(!cadOK){
 box(364,324,391,271,10,204,ru,11);
 loft([[364,330,391,266,200,11],[364,375,389,251,184,19],[358,389,381,225,161,22],[351,394,379,190,154,19]],Y,bk);
 for(let x=269;x<=441;x+=12){let d=140-abs(x-353)*.33;box(x,396,377,4.7,7,d,mid,2)}
 for(let z of [317,386,461])for(let x of [229,499]){box(x,329,z,10,37,18,st,3);box(x,344,z,15,4,15,ed,1);box(x,326,z,12,7,12,iron,1)}
 ring([352,355,298],Z,48,42,37,bk,32)
+}
+}
+
 def('kanal','Kanał wlotowy znad chłodnicy','Wlot powietrza',[227,329,528],[0,64],'Nad górną krawędzią chłodnicy.','Doprowadza powietrze spod pasa przedniego do obudowy filtra.','airbox chlodnica');
+{
+const cadOK=loadCAD(part,globalThis.ATLAS_CAD_KANAL,'Wydrążony kanał wlotowy CAD od pasa przedniego do airboxa. Kontur i niezwymiarowane wymiary są rekonstrukcją atlasową, nie OEM.','assets/M54B30-kanal.step.zip');
+if(!cadOK){
 loft([[249,268,431,51,60,9],[216,295,466,67,67,10],[198,369,493,91,46,10],[166,398,516,152,42,10],[110,408,556,238,36,9],[63,410,633,288,39,8]],Z,bk);
 plate([63,410,633],Z,287,36,5,mid,7);plate([63,410,636],Z,278,27,4,ru,4);for(let x of [1,89,161])box(x,410,638,5,27,6,bk)
 for(let z of [564,587,611])box(88-(z-564)*.49,430,z,200+(z-564)*.45,3,3,mid)
+}
+}
+
 def('zbwsp','Zbiorniczek wspomagania','Płyn wspomagania',[218,186,202],[34,48],'Przed kolektorem dolotowym, pomiędzy filtrem oleju a filtrem powietrza.','Zasila układ hydrauliczny kierownicy. Rozpoznasz go po czarnym, karbowanym korku.','wsp filtr');
 lathe([175,272,277],Y,[[-61,39],[-52,49],[-3,51],[1,55],[7,55],[8,49],[35,47],[41,43],[46,27]],bk,36);
 ring([175,276,277],Y,54,51,13,st,34);cap([175,327,277],35,bk);
@@ -2396,7 +2480,7 @@ function syncHigh(){
  let mesh=hp.key===key&&hp.enabled?hp.mesh:null;
  $('cad-download').hidden=!p?.cad;
  if(p?.cad){$('cad-download').href=p.cadPath;$('cad-download').textContent='STEP części';status.textContent='CAD B-Rep / STEP · teselacja '+String(p.cadDeflection).replace('.',',')+' mm';}
- else if(['blok','glowica','dekiel','dolot'].includes(p?.key))status.textContent='CAD: brak pliku siatki · poprzedni model';
+ else if(['blok','glowica','dekiel','dolot','uszcz','lancuch','vanos','disa','przep','guma','icv','maf','airbox','wkladpow','klapafil','kanal'].includes(p?.key))status.textContent='CAD: brak pliku siatki · poprzedni model';
  else if(!key)status.textContent=state.view==='dev'?'High Poly: dla części bez gotowej geometrii CAD':'';
  else if(!hp.enabled)status.textContent='High Poly: wyłączone';
  else if(hp.error)status.textContent='High Poly niedostępne: '+hp.error;

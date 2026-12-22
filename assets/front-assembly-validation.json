@@ -1,0 +1,16 @@
+{
+  "head_chain_0_interference_mm3": 0,
+  "head_chain_1_interference_mm3": 0,
+  "cover_chain_0_interference_mm3": 0,
+  "cover_chain_1_interference_mm3": 0,
+  "front_wall_-57_219_mm3": 33.86636880569752,
+  "front_wall_-17_219_mm3": 33.86636880569752,
+  "front_wall_-57_235_mm3": 33.86636880569752,
+  "front_wall_-17_235_mm3": 33.86636880569752,
+  "front_wall_-57_250_mm3": 33.86636880569752,
+  "front_wall_-17_250_mm3": 33.86636880569752,
+  "front_wall_-57_265_mm3": 33.86636880569724,
+  "front_wall_-17_265_mm3": 33.86636880569725,
+  "head_solid_count": 49,
+  "cover_solid_count": 2
+}

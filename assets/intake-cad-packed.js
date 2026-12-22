@@ -1,7 +1,7 @@
 /* Generated OCCT mesh, lossless compressed integer geometry. */
 globalThis.ATLAS_INTAKE_READY=(async()=>{
  try {
- const meta={"format":"atlas-cad-v1","units":"mm","positionScale":0.01,"positionOrigin":[222.36000061035156,157.47000122070312,0.0],"normalScale":3.051850947599719e-05,"vertexCount":453201,"triangleCount":837468,"linearDeflection":0.025,"angularDeflection":0.085};
+ const meta={"format":"atlas-cad-v1","units":"mm","positionScale":0.01,"positionOrigin":[222.36000061035156,157.47000122070312,0.0],"normalScale":3.051850947599719e-05,"vertexCount":454065,"triangleCount":838324,"linearDeflection":0.025,"angularDeflection":0.085};
  const compressed=atob(globalThis.ATLAS_INTAKE_CHUNKS.join(""));
  delete globalThis.ATLAS_INTAKE_CHUNKS;
  const bytes=new Uint8Array(compressed.length);

@@ -1,28 +1,30 @@
 const fs=require('node:fs'),assert=require('node:assert/strict');
 const cp=require('node:child_process'),path=require('node:path');
 process.chdir(path.resolve(__dirname,'../..'));
-const before=process.env.CAD_BASELINE?fs.readFileSync(process.env.CAD_BASELINE,'utf8'):cp.execFileSync('git',['show','b77873af32a9f8635cd7be2d7628456cf287c42b:index.html'],{encoding:'utf8',maxBuffer:4<<20});
+const before=process.env.CAD_BASELINE?fs.readFileSync(process.env.CAD_BASELINE,'utf8'):cp.execFileSync('git',['show','30b1a1f3c7f0cc003862e416e0ec65bcd48c387f:index.html'],{encoding:'utf8',maxBuffer:4<<20});
 const after=fs.readFileSync('index.html','utf8');
 (async()=>{
 const getScript=s=>s.match(/<script>([\s\S]*?)<\/script>/)[1];
 const syncScript=s=>getScript(s).replace("(async()=>{","(()=>{").replace(/await (?:globalThis\.ATLAS_CAD_READY|Promise\.all\(\[[^\]]+\]\));/,'');
 const original=syncScript(before),current=syncScript(after);
 new Function(current);
-new Function(fs.readFileSync("assets/block-cad-packed.js","utf8"))();
-await globalThis.ATLAS_CAD_READY;
-for(let i=0;i<3;i++)new Function(fs.readFileSync('assets/head-cad-data-'+i+'.js','utf8'))();
-new Function(fs.readFileSync("assets/head-cad-packed.js","utf8"))();
-await globalThis.ATLAS_HEAD_READY;
+const changed={glowica:'head',dekiel:'timing',dolot:'intake',uszcz:'uszcz',lancuch:'lancuch',vanos:'vanos',disa:'disa',przep:'przep',guma:'guma',icv:'icv',maf:'maf',airbox:'airbox',wkladpow:'wkladpow',klapafil:'klapafil',kanal:'kanal'};
+async function loadFiles(html,baseline=false){
+ for(const m of html.matchAll(/<script src="([^"]+)"><\/script>/g)){
+  const content=baseline?(process.env.CAD_BASELINE?fs.readFileSync(path.join(path.dirname(process.env.CAD_BASELINE),m[1]),'utf8'):cp.execFileSync('git',['show','30b1a1f3c7f0cc003862e416e0ec65bcd48c387f:'+m[1]],{encoding:'utf8',maxBuffer:16<<20})):fs.readFileSync(m[1],'utf8');
+  new Function(content)();
+ }
+ await Promise.all(Object.keys(globalThis).filter(k=>k.startsWith('ATLAS_')&&k.endsWith('_READY')).map(k=>globalThis[k]));
+}
+await loadFiles(before,true);
+const beforeGeom=new Function("return "+original.slice(0,original.indexOf("const root=")).trimStart()+"return {pieces};})()")();
+await loadFiles(after);
 const newAssets={};
-for(const name of ['timing','intake']){
- for(const file of fs.readdirSync('assets').filter(x=>x.startsWith(name+'-cad-data-')).sort())new Function(fs.readFileSync('assets/'+file,'utf8'))();
- new Function(fs.readFileSync('assets/'+name+'-cad-packed.js','utf8'))();
- await globalThis['ATLAS_'+name.toUpperCase()+'_READY'];
+for(const name of Object.values(changed)){
  const d=globalThis['ATLAS_CAD_'+name.toUpperCase()];
- assert.ok(d?.positionOrigin?.length===3);
+ assert.ok(d?.positionOrigin?.length===3,name+' missing origin');
  newAssets[name]=d;
 }
-const beforeGeom=new Function("return "+original.slice(0,original.indexOf("const root=")).trimStart()+"return {pieces};})()")();
 let gpuBuffers=0,gpuDrawCalls=0,gpuDeletes=0,blits=0,gpuError=0;
 const gl={
  VERTEX_SHADER:1,FRAGMENT_SHADER:2,COMPILE_STATUS:3,LINK_STATUS:4,ARRAY_BUFFER:5,ELEMENT_ARRAY_BUFFER:6,FLOAT:7,UNSIGNED_BYTE:8,UNSIGNED_INT:9,STATIC_DRAW:10,NO_ERROR:0,DEPTH_TEST:11,LEQUAL:12,CULL_FACE:13,BLEND:14,COLOR_BUFFER_BIT:16,DEPTH_BUFFER_BIT:32,TRIANGLES:33,
@@ -77,19 +79,26 @@ for (let old of beforeGeom.pieces) {
  assert.equal(next.tri.length,3*next.mat.length);assert.ok(next.xyz.every(Number.isFinite));
  assert.ok(next.tri.every(i=>i<next.xyz.length/3),old.key+' invalid index');
  if(next.normal){assert.equal(next.normal.length,next.xyz.length);assert.ok(next.normal.every(Number.isFinite));}
- if(!['dekiel','dolot'].includes(old.key))for(let k of ['xyz','tri','mat','normal'])assert.deepEqual(next[k],old[k],old.key+' '+k);
+ if(!Object.hasOwn(changed,old.key))for(let k of ['xyz','tri','mat','normal'])assert.deepEqual(next[k],old[k],old.key+' '+k);
 }
-for (const [key,name] of [['dekiel','timing'],['dolot','intake']]){
+for (const [key,name] of Object.entries(changed)){
  const p=a.byKey[key],d=newAssets[name];
  assert.ok(p.cad);assert.equal(p.mat.length,d.triangleCount);
  assert.equal(p.cadPath,'assets/M54B30-'+name+'.step.zip');
  assert.ok(p.xyz.every((v,i)=>Math.abs(v-(d.xyz[i]*d.positionScale+d.positionOrigin[i%3]))<.00006));
  const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
  for(let i=0;i<p.xyz.length;i++){lo[i%3]=Math.min(lo[i%3],p.xyz[i]);hi[i%3]=Math.max(hi[i%3],p.xyz[i]);}
- assert.ok(lo.every((v,i)=>hi[i]-v>5&&hi[i]-v<650));
+ assert.ok(lo.every((v,i)=>hi[i]-v>1&&hi[i]-v<700));
  console.log('PASS '+key+' origin-aware position decoding, '+d.triangleCount+' triangles, bounds '+lo+' / '+hi);
 }
-console.log('PASS 109 untouched parts, 111 total. Triangles '+beforeTotal+' -> '+afterTotal);
+console.log('PASS 96 untouched parts, 111 total. Triangles '+beforeTotal+' -> '+afterTotal);
+if(process.env.CAD_REVIEW_DIR){
+ fs.mkdirSync(process.env.CAD_REVIEW_DIR,{recursive:true});
+ for(const key of ['blok','glowica','dekiel','uszcz','lancuch','vanos','termo','pokrywa','pompa','kanal','airbox','wkladpow','klapafil','maf','guma','przep','icv','disa','dolot']){
+  const p=a.byKey[key],enc=v=>Buffer.from(v.buffer,v.byteOffset,v.byteLength).toString('base64');
+  fs.writeFileSync(path.join(process.env.CAD_REVIEW_DIR,key+'.json'),JSON.stringify({xyz:enc(p.xyz),normal:enc(p.normal||new Float32Array(p.xyz.length)),tri:enc(p.tri),mat:enc(p.mat)}))
+ }
+}
 const el=id=>elements['m-'+id];
 function validate(expected){
  assert.equal(a.state.view,'dev');assert.equal(a.state.solo,true);
@@ -127,7 +136,7 @@ console.log('PASS syntax; geometry verified separately; '+unique+'/111 individua
  assert.equal(el('high-poly').disabled,true);assert.equal(a.hp.enabled,false);
  assert.equal(el('cad-download').hidden,false);assert.equal(el('cad-download').href,'assets/M54B30-head.step.zip');
  assert.match(el('high-status').textContent,/0,015 mm/);
- for(const [key,name] of [['dekiel','timing'],['dolot','intake']]){
+ for(const [key,name] of Object.entries(changed)){
   a.selectDev(key);assert.equal(el('high-poly').disabled,true);assert.equal(el('cad-download').hidden,false);
   assert.equal(el('cad-download').href,'assets/M54B30-'+name+'.step.zip');
   assert.match(el('high-status').textContent,/CAD B-Rep/);

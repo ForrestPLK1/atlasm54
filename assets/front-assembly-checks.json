@@ -1,0 +1,69 @@
+{
+  "reimport_solids": {
+    "head": 49,
+    "timing": 2,
+    "intake": 1,
+    "uszcz": 1,
+    "lancuch": 572,
+    "vanos": 21,
+    "disa": 4,
+    "przep": 4,
+    "guma": 9,
+    "icv": 2,
+    "maf": 3,
+    "airbox": 1,
+    "wkladpow": 2,
+    "klapafil": 1,
+    "kanal": 1
+  },
+  "timing": {
+    "head_chain_0_interference_mm3": 0,
+    "head_chain_1_interference_mm3": 0,
+    "cover_chain_0_interference_mm3": 0,
+    "cover_chain_1_interference_mm3": 0,
+    "front_wall_-57_219_mm3": 33.86636880569796,
+    "front_wall_-17_219_mm3": 33.86636880569796,
+    "front_wall_-57_235_mm3": 33.86636880569796,
+    "front_wall_-17_235_mm3": 33.86636880569796,
+    "front_wall_-57_250_mm3": 33.86636880569796,
+    "front_wall_-17_250_mm3": 33.86636880569796,
+    "front_wall_-57_265_mm3": 33.86636880569768,
+    "front_wall_-17_265_mm3": 33.86636880569769,
+    "head_timing_casting_intersection_mm3": 0,
+    "head_vanos_casting_intersection_mm3": 0,
+    "timing_vanos_casting_intersection_mm3": 0
+  },
+  "interface_probes": {
+    "snorkel to lower box": {
+      "kanal": 0,
+      "airbox": 0
+    },
+    "clean plenum to MAF": {
+      "klapafil": 0,
+      "maf": 0
+    },
+    "MAF to upper boot": {
+      "maf": 0,
+      "guma": 0
+    },
+    "two boots connector": {
+      "guma": 0
+    },
+    "boot to throttle": {
+      "przep": 0,
+      "guma": 0
+    },
+    "throttle to manifold": {
+      "przep": 0,
+      "intake": 0
+    },
+    "boot to ICV": {
+      "guma": 0,
+      "icv": 0
+    },
+    "ICV to manifold": {
+      "icv": 0,
+      "intake": 0
+    }
+  }
+}

@@ -22,5 +22,6 @@
       "residual_mm3": 0,
       "probe_mm3": 55691.14111034393
     }
-  }
+  },
+  "revision_note": "Historical baseline validation, prior to front-assembly CAD revision; see front-assembly-checks.json for latest interface and reimport tests."
 }
