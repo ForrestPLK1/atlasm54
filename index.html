@@ -198,20 +198,177 @@ function boltRing(c,w,r,count=6,s=4){circle(c,w,r,count,a=>bolt(a,w,s))}
 const pair=[-1,1],six=[0,1,2,3,4,5];
 const F=[0,8],T=[40,74],I=[73,21],E=[-72,20],U=[-30,-35],V=[46,26],B=[144,12];
 grp=0;
-def('blok','Blok silnika','Blok',[0,0,0],E,'Między głowicą a miską olejową, wzdłuż osi wału.','Aluminiowy korpus mieści sześć cylindrów z żeliwnymi tulejami. Wokół cylindrów krąży płyn chłodzący.','glowica tlok1 wal lapy');
-for(let i of six){let z=zz(i);ring([0,141,z],Y,45.4,42,137,al,36);for(let s of pair){
- box(54*s,130,z,21,154,88,cast,7);box(76*s,16,z,24,134,85,cast,9);
- let a=[81*s,74,z],w=[s,0,0];
- cyl(a,w,18,12,al,20,2);cyl(add(a,mul(w,6.3)),w,14,1,iron,20);cyl(add(a,mul(w,7.2)),w,12,1,mid,20);
- for(let k of [-32,32]){box(68*s,133,z+k,12,140,6,al,2);box(89*s,7,z+k,10,106,7,al,2)}
- for(let y of [37,-32])bolt([90*s,y,z-23],w,5)
-}}
-for(let s of pair){
- for(let y of [-47,47,83,187,204])box((y>80?63:85)*s,y,0,20,8,563,al,3);
- box(81*s,11,0,15,7,551,al,3);
- for(let i=0;i<7;i++){let z=273-i*91;box(53*s,137,z,25,142,14,al,5);cyl([54*s,209,z],Y,6,2,iron,12)}
+def('blok','Blok silnika','Blok',[0,0,0],E,'Między głowicą a miską olejową, wzdłuż osi wału.','Aluminiowy odlew M54B30: sześć otwartych cylindrów Ø84 mm z żeliwnymi tulejami, płaszcz wodny, użebrowanie skrzyni korbowej, siedem gniazd podpór wału i obrobione powierzchnie montażowe. Geometria zewnętrzna odtworzona orientacyjnie ze zdjęć.','glowica tlok1 wal lapy');
+{
+// Upright block coordinates: X across the bores, Y up, Z towards timing drive.
+// Only per-block geometry: maintain the existing assembly datum and cylinder pitch.
+const centres=six.map(zz), mains=Array.from({length:7},(_,i)=>273-i*91);
+const disk=(u,v,x,z,r)=>r-Math.hypot(u-x,v-z);
+const rr=(u,v,x,z,a,b,r)=>{let q=Math.abs(u-x)-a+r,w=Math.abs(v-z)-b+r;return r-Math.hypot(Math.max(q,0),Math.max(w,0))-Math.min(Math.max(q,w),0)};
+const slot=(u,v,a,b,c,d,r)=>{let t=clamp(((u-a)*(c-a)+(v-b)*(d-b))/((c-a)**2+(d-b)**2||1),0,1);return disk(u,v,a+t*(c-a),b+t*(d-b),r)};
+// Clip triangles against a sampled signed outline. Real through-holes, not dark decals.
+function sheet(axis,lo,hi,bounds,f,m,step=4,edge=m){
+ const [u0,u1,v0,v1]=bounds,nu=Math.ceil((u1-u0)/step),nv=Math.ceil((v1-v0)/step),du=(u1-u0)/nu,dv=(v1-v0)/nv;
+ const P=(u,v,t)=>axis==='Y'?[u,t,v]:axis==='Z'?[u,v,t]:[t,u,v];
+ const make=(q,t)=>vertex(P(q[0],q[1],t));
+ function fill(poly,cuts){
+  if(poly.length<3)return;
+  const a=poly.map(q=>make(q,lo)),b=poly.map(q=>make(q,hi));
+  polygon(a,m);polygon(b,m);
+  if(cuts.length===2){quad(make(cuts[0],lo),make(cuts[1],lo),make(cuts[1],hi),make(cuts[0],hi),edge)}
+ }
+ function tri(a,b,c){
+  const src=[a,b,c],poly=[],cuts=[];
+  for(let i=0;i<3;i++){let p=src[i],q=src[(i+1)%3];if(p[2]>=0)poly.push(p);
+   if((p[2]>=0)!==(q[2]>=0)){let t=p[2]/(p[2]-q[2]),h=[p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t,0];poly.push(h);cuts.push(h)}}
+  fill(poly,cuts)
+ }
+ let A=Array.from({length:nv+1},(_,j)=>Array.from({length:nu+1},(_,i)=>{let u=u0+i*du,v=v0+j*dv;return[u,v,f(u,v)]}));
+ for(let j=0;j<nv;j++){let i=0;while(i<nu){let a=A[j][i],b=A[j][i+1],c=A[j+1][i+1],d=A[j+1][i];if([a,b,c,d].every(q=>q[2]>=0)){let end=i+1;while(end<nu&&A[j][end+1][2]>=0&&A[j+1][end+1][2]>=0)end++;fill([a,A[j][end],A[j+1][end],d],[]);i=end}else{if([a,b,c,d].some(q=>q[2]>=0)){tri(a,b,c);tri(a,c,d)}i++}}}
 }
-for(let s of pair){plate([0,74,s*280],Z,158,260,17,cast,17);ring([0,0,s*291],Z,88,38,14,al);boltRing([0,0,s*299],[0,0,s],71,8,5)}
+// Machined head deck: scalloped cylinder outlines, separate bolt lands and coolant slots.
+function deckOutline(x,z){
+ let f=rr(x,z,0,0,49,280,8);
+ for(let c of centres)f=Math.max(f,disk(x,z,0,c,57));
+ for(let b of mains)for(let s of pair)f=Math.max(f,disk(x,z,s*52,b,13));
+ f=Math.max(f,rr(x,z,4,272,57,14,9),rr(x,z,0,-278,59,12,8),rr(x,z,60,243,29,30,12));
+ return f
+}
+function deckMask(x,z){
+ let d=deckOutline(x,z);
+ for(let c of centres){
+  d=Math.min(d,-disk(x,z,0,c,44.7));
+  for(let s of pair){
+   d=Math.min(d,-slot(x,z,s*48,c-24,s*51,c-17,3.8),-slot(x,z,s*48,c+24,s*51,c+17,3.8));
+  }
+ }
+ for(let b of mains)for(let s of pair)d=Math.min(d,-disk(x,z,s*52,b,6.1));
+ d=Math.min(d,-slot(x,z,61,231,69,250,8.5),-disk(x,z,-48,281,4.7),-disk(x,z,47,-283,4.7));
+ return d
+}
+sheet('Y',202,210,[-77,94,-298,298],deckMask,al,2.4,cast);
+for(let z of centres){
+ // Ø84 bore (BMW TIS); 89.2 mm visual outside diameter is estimated.
+ lathe([0,0,z],Y,[[71,44.6],[202,44.6],[210,44.6],[210,42],[71,42]],iron,64,true);
+ lathe([0,0,z],Y,[[209.4,44.5],[210.05,44.5],[210.05,42],[209.4,42]],al,64,true);
+}
+for(let z of mains)for(let s of pair){
+ lathe([s*52,0,z],Y,[[181,10],[198,10],[202,9],[202,6.1],[181,6.1]],cast,24,true);
+}
+// Continuous upper water jacket and flared crankcase skirt. Asymmetric cast profile.
+function deckEdge(s,z){
+ const xMax=s===1?92:72;
+ let x=0;for(let a=0;a<=xMax;a+=.75)if(deckOutline(s*a,z)>=0)x=a;
+ return x||48
+}
+function wave(z){return Math.cos((z-227.5)*Math.PI*2/91)}
+function knotWidth(s,y,z){
+ let w=wave(z),end=Math.max(0,(Math.abs(z)-252)/36);
+ if(y>=202)return deckEdge(s,z);
+ if(y>=180)return 62+3*w+(s===1?2:0)+end*2;
+ if(y>=143)return 66+5*w+(s===1?3:0)+end*2;
+ if(y>=97)return 69+3*w+(s===1?4:0)+end*3;
+ if(y>=77)return 74+2*w+(s===1?3:0)+end*7;
+ if(y>=53)return 86+2*w+end*4;
+ if(y>=24)return 90+1.5*w+end*4;
+ if(y>=-18)return 92+1.5*w+end*5;
+ return 97+end*3
+}
+const zs=Array.from({length:97},(_,i)=>-288+6*i),ys=[-41,-18,24,53,77,97,143,180,202];
+function width(s,y,z){let k=ys.findIndex(v=>v>=y);if(k<=0)return knotWidth(s,k===0?ys[0]:ys.at(-1),z);let a=ys[k-1],b=ys[k],t=(y-a)/(b-a);return knotWidth(s,a,z)*(1-t)+knotWidth(s,b,z)*t}
+for(let s of pair){
+ const wall=(y,inside)=>zs.map(z=>vertex([s*(width(s,y,z)-(inside?6:0)),y,z]));
+ let prev=null,inner=null;
+ for(let y of ys){
+  let a=wall(y,false),b=wall(y,true);if(prev){strip(prev,a,cast,false);strip(b,inner,cast,false);
+  quad(prev[0],inner[0],b[0],a[0],cast);let j=a.length-1;quad(prev[j],inner[j],b[j],a[j],cast)}
+  if(y===ys[0]||y===ys.at(-1))strip(a,b,cast,false);
+  prev=a;inner=b
+ }
+ // Long cast rails follow the walls, not floating over cylinder pods.
+ function rail(y,h,d,start=-280,end=280){
+  const q=zs.filter(z=>z>start&&z<end);q.unshift(start);q.push(end);
+  let rows=[0,1,2,3].map(i=>q.map(z=>{let yy=y+(i===0||i===1?-h/2:h/2);return vertex([s*(width(s,yy,z)+(i===1||i===2?d:-1)),yy,z])}));
+  for(let i=0;i<4;i++)strip(rows[i],rows[(i+1)%4],cast,false)
+ }
+ rail(81,11,8);rail(119,7,5);rail(53,8,7);rail(8,7,5);rail(-35,8,6);
+ // Tapered exterior webs, merging into the longitudinal beams and skirt.
+ function web(y0,y1,z0,z1,t,d){
+  let prev,steps=Math.max(2,Math.ceil(Math.abs(y1-y0)/8));
+  for(let i=0;i<=steps;i++){let f=i/steps,y=y0+(y1-y0)*f,z=z0+(z1-z0)*f;
+   let a=[[y,z-t/2,-1],[y,z-t*.34,d],[y,z+t*.34,d],[y,z+t/2,-1]].map(([yy,zz,off])=>vertex([s*(width(s,yy,zz)+off),yy,zz]));
+   if(prev)strip(prev,a,cast);else polygon(a,cast);prev=a
+  }polygon(prev,cast)
+ }
+ for(let z of mains){
+  web(79,180,z,z,9,7);web(-37,55,z,z,9,8);
+ }
+ for(let z of centres){
+  // Lower rib cells are open on the exterior; diagonal braces vary by casting side.
+  for(let q of [-23,23])web(-35,55,z+q,z+q,6.5,6);
+  if(s===1){web(12,75,z-22,z+20,7,7)}
+  else{web(-32,50,z+22,z-20,7,6)}
+  if(s===-1&&z<180)web(97,143,z-22,z+22,5,4);
+ }
+ // Cast-on bosses for engine brackets and sensors; no loose fasteners on the bare block.
+ for(let [y,z,r,h,ri] of (s===1?[[47,112,17,13,5.4],[47,34,17,13,5.4],[13,112,15,12,5.4],[13,34,15,12,5.4],[128,-174,13,10,5],[62,-237,12,12,6]]:[[50,116,17,14,5.4],[50,32,17,14,5.4],[9,116,16,12,5.4],[9,32,16,12,5.4],[132,50,12,10,5],[132,-132,12,10,5],[55,-239,13,12,6]])){
+  let x=width(s,y,z);lathe([s*x,y,z],[s,0,0],[[-3,r+3],[h-3,r],[h,r-1],[h,ri],[1,ri]],al,24,true);
+ }
+}
+// Open sump rail, with a machined continuous gasket land and perimeter screws.
+function sumpMask(x,z){
+ let f=Math.min(rr(x,z,0,0,105,295,15),-rr(x,z,0,0,86,276,12));
+ for(let s of pair)for(let zc=-260;zc<=260;zc+=52)f=Math.min(f,-disk(x,z,s*96,zc,4.1));
+ for(let s of pair)for(let xc of [-59,0,59])f=Math.min(f,-disk(x,z,xc,s*286,4.1));
+ return f
+}
+sheet('Y',-47,-40,[-110,110,-300,300],sumpMask,al,5,cast);
+// Seven integral upper main-bearing saddles. Caps and crank are separate parts.
+for(let z of mains){
+ let A=[],B=[],C=[],D=[],r=31.5,R=48;
+ for(let i=0;i<=32;i++){let t=Math.PI*i/32,co=Math.cos(t),si=Math.sin(t);
+  A.push(vertex([r*co,r*si,z-10]));B.push(vertex([R*co,R*si,z-10]));C.push(vertex([R*co,R*si,z+10]));D.push(vertex([r*co,r*si,z+10]))}
+ strip(A,B,cast,false);strip(B,C,cast,false);strip(C,D,cast,false);strip(D,A,iron,false);
+ quad(A[0],B[0],C[0],D[0],al);quad(A[32],B[32],C[32],D[32],al);
+ for(let s of pair){
+  // Integrate the upper saddles with the side walls; open below crank centre.
+  let p=[[s*43,5],[s*48,0],[s*91,4],[s*80,65],[s*61,73],[s*30,37]];
+  let a=p.map(([x,y])=>vertex([x,y,z-8])),b=p.map(([x,y])=>vertex([x,y,z+8]));strip(a,b,cast);polygon(a,cast);polygon(b,cast);
+  ring([s*64,2,z],Y,10,5.5,11,al,24);
+ }
+}
+// Machined timing-end face and pump aperture. Front casting follows photo silhouette.
+const frontMask=(x,y)=>{
+ let f=Math.max(rr(x,y,0,76,88,122,16),rr(x,y,0,174,56,36,13),disk(x,y,54,165,47),rr(x,y,0,-17,101,28,12));
+ f=Math.min(f,-disk(x,y,0,0,36),-disk(x,y,54,165,33.5),-slot(x,y,-52,128,-52,161,9),-slot(x,y,7,182,7,195,5));
+ for(let [a,b] of [[-67,174],[-72,91],[74,94],[81,33],[-81,33],[-68,-24],[67,-24],[22,130],[79,198]])f=Math.min(f,-disk(x,y,a,b,4.5));
+ return f
+};
+sheet('Z',280,289,[-110,108,-50,219],frontMask,cast,3.2,cast);
+sheet('Z',289,293,[-110,108,-50,219],(x,y)=>Math.min(frontMask(x,y),Math.max(7-frontMask(x,y),disk(x,y,54,165,44),disk(x,y,0,0,53))),al,3.2,cast);
+for(let [x,y,a,b] of [[-60,172,-75,91],[-75,91,-62,29],[71,94,53,55],[-62,29,-46,17],[53,55,42,22]]){rod([x,y,290],[a,b,290],4,cast,10)}
+lathe([54,165,0],Z,[[276,40],[291,40],[296,39],[296,33.5],[276,33.5]],al,48,true);
+ring([0,0,291],Z,49,36,7,al,48);
+// Rear gearbox flange, with a real crank opening and a perimeter of mount bores.
+function rearMask(x,y){
+ let f=Math.max(rr(x,y,0,77,80,127,17),rr(x,y,0,-4,105,43,15),disk(x,y,0,0,76),rr(x,y,0,177,57,31,9));
+ f=Math.min(f,-disk(x,y,0,0,39),-slot(x,y,-48,140,-48,163,9));
+ for(let [a,b] of [[-86,-22],[86,-22],[-86,18],[86,18],[-71,76],[71,76],[-62,166],[62,166],[-36,192],[36,192]])f=Math.min(f,-disk(x,y,a,b,5.4));
+ return f
+}
+sheet('Z',-289,-280,[-110,110,-51,215],rearMask,cast,4,cast);
+sheet('Z',-293,-289,[-110,110,-51,215],(x,y)=>Math.min(rearMask(x,y),Math.max(8-rearMask(x,y),disk(x,y,0,0,70))),al,4,cast);
+for(let [x,y,a,b] of [[-61,166,-70,76],[-70,76,-53,43],[61,166,70,76],[70,76,53,43]])rod([x,y,-290],[a,b,-290],4,cast,10);
+ring([0,0,-294],Z,61,39,7,al,56);
+// Oil-filter housing mating land on the intake-side front of the casting.
+function filterMask(y,z){
+ let f=Math.max(rr(y,z,137,231,34,37,8),disk(y,z,164,258,13),disk(y,z,107,207,12));
+ for(let [dy,dz,r] of [[143,238,11],[121,229,7],[155,212,7],[164,257,4.5],[109,208,4.5],[114,256,4.5],[157,194,4.5]])f=Math.min(f,-disk(y,z,dy,dz,r));
+ return f
+}
+sheet('X',70,84,[98,181,188,275],filterMask,al,2.5,cast);
+for(let [y,z,r,ri] of [[143,238,14,11],[121,229,10,7],[155,212,10,7]])ring([84,y,z],X,r,ri,2,al,32);
+}
 def('glowica','Głowica cylindrów','Głowica',[0,142,0],E,'Nad blokiem, pod pokrywą zaworów.','Zamyka komory spalania. Mieszczą się w niej kanały dolotowe i wydechowe, zawory, świece i łożyskowanie wałków.','uszcz zawory walki');
 for(let [y,w,h,m] of [[221,188,15,al],[259,176,68,cast],[299,195,18,al],[311,209,9,ed]])box(0,y,8,w,h,579,m,10);
 for(let s of pair)for(let i of six){let z=zz(i),a=[s*92,261,z],w=[s,0,0];
@@ -1300,7 +1457,7 @@ const specs={
  tlok:'MAHLE 083 13 00 · wysokość 48,3 mm · od osi sworznia do denka 28,32 mm · sworzeń Ø 22 × 56 mm',
  wal:'BMW TIS · skok 89,6 mm · sześć wykorbień · siedem podpór',
  korba:'Rozstaw osi 135 mm · sworzeń Ø 22 mm',
- blok:'BMW TIS · 6 cylindrów w rzędzie · nominalna średnica 84 mm'
+ blok:'BMW TIS · 6 cylindrów · Ø84 mm · odlew rekonstruowany ze zdjęć (wymiary poza średnicą orientacyjne)'
 };
 function sync(){
  let p=byKey[state.sel],c=cycling(),s=state.solo;
