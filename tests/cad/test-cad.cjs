@@ -1,14 +1,18 @@
 const fs=require('node:fs'),assert=require('node:assert/strict');
 const cp=require('node:child_process'),path=require('node:path');
 process.chdir(path.resolve(__dirname,'../..'));
-const before=process.env.CAD_BASELINE?fs.readFileSync(process.env.CAD_BASELINE,'utf8'):cp.execFileSync('git',['show','7837a27f82fa19184918477b9c80e0b0066611f6:index.html'],{encoding:'utf8',maxBuffer:4<<20});
+const before=process.env.CAD_BASELINE?fs.readFileSync(process.env.CAD_BASELINE,'utf8'):cp.execFileSync('git',['show','9cdc30500371f98f69e02c25da7c6855f7d02020:index.html'],{encoding:'utf8',maxBuffer:4<<20});
 const after=fs.readFileSync('index.html','utf8');
 (async()=>{
 const getScript=s=>s.match(/<script>([\s\S]*?)<\/script>/)[1];
-const original=getScript(before),current=getScript(after).replace("(async()=>{","(()=>{").replace("await globalThis.ATLAS_CAD_READY;","");
+const syncScript=s=>getScript(s).replace("(async()=>{","(()=>{").replace(/await (?:globalThis\.ATLAS_CAD_READY|Promise\.all\(\[globalThis\.ATLAS_CAD_READY,globalThis\.ATLAS_HEAD_READY\]\));/,'');
+const original=syncScript(before),current=syncScript(after);
 new Function(current);
 new Function(fs.readFileSync("assets/block-cad-packed.js","utf8"))();
 await globalThis.ATLAS_CAD_READY;
+for(let i=0;i<3;i++)new Function(fs.readFileSync('assets/head-cad-data-'+i+'.js','utf8'))();
+new Function(fs.readFileSync("assets/head-cad-packed.js","utf8"))();
+await globalThis.ATLAS_HEAD_READY;
 const beforeGeom=new Function("return "+original.slice(0,original.indexOf("const root=")).trimStart()+"return {pieces};})()")();
 let gpuBuffers=0,gpuDrawCalls=0,gpuDeletes=0,blits=0,gpuError=0;
 const gl={
@@ -53,13 +57,40 @@ const a=new Function('document','window','requestAnimationFrame','cancelAnimatio
 assert.equal(a.pieces.length,111);
 assert.ok(a.byKey.blok.cad);
 assert.equal(a.byKey.blok.mat.length,globalThis.ATLAS_CAD_BLOCK.triangleCount);
+assert.ok(a.byKey.glowica.cad);
+assert.equal(a.byKey.glowica.mat.length,globalThis.ATLAS_CAD_HEAD.triangleCount);
+assert.equal(a.byKey.glowica.lod,undefined);
+let rounded=0,beforeTotal=0,afterTotal=0,maxDelta=0;
+const bounds=p=>{let lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];for(let k=0;k<p.xyz.length;k++){let j=k%3;lo[j]=Math.min(lo[j],p.xyz[k]);hi[j]=Math.max(hi[j],p.xyz[k])}return [...lo,...hi]};
 for (let old of beforeGeom.pieces) {
- if(old.key==='blok')continue;
- let next=a.byKey[old.key];
- for(let k of ['xyz','tri','mat'])assert.deepEqual(next[k],old[k],old.key+' '+k);
+ let next=a.byKey[old.key];assert.ok(next,old.key);
+ for(let k of ['key','name','id','grp','dir','cy'])assert.deepEqual(next[k],old[k],old.key+' '+k);
+ beforeTotal+=old.mat.length;afterTotal+=next.mat.length;
+ assert.equal(next.tri.length,3*next.mat.length);assert.ok(next.xyz.every(Number.isFinite));
+ assert.ok(next.tri.every(i=>i<next.xyz.length/3),old.key+' invalid index');
+ if(next.normal){assert.equal(next.normal.length,next.xyz.length);assert.ok(next.normal.every(Number.isFinite));}
+ if(old.key==='blok'||old.key.startsWith('loze_'))for(let k of ['xyz','tri','mat'])assert.deepEqual(next[k],old[k],old.key+' '+k);
+ if(old.key!=='glowica'){
+  const ob=bounds(old),nb=bounds(next),delta=Math.max(...ob.map((v,i)=>Math.abs(v-nb[i])));maxDelta=Math.max(maxDelta,delta);
+  assert.ok(delta<8,old.key+' bounding box shifted '+delta);
+ }
+ if(next.mat.length>old.mat.length&&old.key!=='glowica')rounded++;
 }
-console.log('PASS 110 parts unchanged');
-
+assert.ok(rounded>20);
+console.log('PASS part identities, unchanged CAD block and carriers; round-part range checks; '+rounded+' refined; max bound delta '+maxDelta.toFixed(3)+' mm, triangles '+beforeTotal+' -> '+afterTotal);
+for(const key of ['guma','termo','dolot','pompa','pokrywa']){
+ assert.ok(a.byKey[key].normal?.some(v=>Math.abs(v)>.1),key+' missing smooth normals')
+}
+assert.ok(a.byKey.guma.mat.length>beforeGeom.pieces.find(p=>p.key==='guma').mat.length);
+assert.ok(a.byKey.pokrywa.mat.length>beforeGeom.pieces.find(p=>p.key==='pokrywa').mat.length);
+if(process.env.CAD_REVIEW_DIR){
+ fs.mkdirSync(process.env.CAD_REVIEW_DIR,{recursive:true});
+ for(const key of ['guma','termo','pokrywa'])for(const [ver,p] of [['old',beforeGeom.pieces.find(v=>v.key===key)],['new',a.byKey[key]]]){
+  const enc=v=>Buffer.from(v.buffer,v.byteOffset,v.byteLength).toString('base64');
+  fs.writeFileSync(path.join(process.env.CAD_REVIEW_DIR,key+'-'+ver+'.json'),JSON.stringify({xyz:enc(p.xyz),normal:enc(p.normal||new Float32Array(p.xyz.length)),tri:enc(p.tri),mat:enc(p.mat)}))
+ }
+}
+console.log('PASS smooth normals and refined round portions');
 const el=id=>elements['m-'+id];
 function validate(expected){
  assert.equal(a.state.view,'dev');assert.equal(a.state.solo,true);
@@ -94,24 +125,27 @@ console.log('PASS syntax; geometry verified separately; '+unique+'/111 individua
 // DEV lifecycle: off by default, select supported, progress, stale job rejection,
  // success, disable, exit and resume. Actual worker mesh is tested separately.
  a.mode('dev');a.selectDev('glowica');
- assert.equal(el('high-poly').disabled,false);assert.equal(a.hp.enabled,false);
- el('high-poly').onclick();assert.equal(a.hp.enabled,true);let job=FakeWorker.instances.at(-1);assert.equal(job.sent.key,'glowica');
- job.receive({type:'progress',key:'glowica',progress:.52});assert.match(el('high-status').textContent,/52%/);
+ assert.equal(el('high-poly').disabled,true);assert.equal(a.hp.enabled,false);
+ assert.equal(el('cad-download').hidden,false);assert.equal(el('cad-download').href,'assets/M54B30-head.step.zip');
+ assert.match(el('high-status').textContent,/0,015 mm/);
+ a.selectDev('loze_wydech');assert.equal(el('high-poly').disabled,false);
+ el('high-poly').onclick();assert.equal(a.hp.enabled,true);let job=FakeWorker.instances.at(-1);assert.equal(job.sent.key,'loze_wydech');
+ job.receive({type:'progress',key:'loze_wydech',progress:.52});assert.match(el('high-status').textContent,/52%/);
  a.selectDev('loze_dolot');assert.ok(job.terminated);let job2=FakeWorker.instances.at(-1);assert.equal(job2.sent.key,'loze_dolot');
- job.receive({type:'done',key:'glowica',...a.byKey.glowica});assert.equal(a.hp.mesh,null);
+ job.receive({type:'done',key:'loze_wydech',...a.byKey.loze_wydech});assert.equal(a.hp.mesh,null);
  let mesh=a.byKey.loze_dolot;job2.receive({type:'done',key:'loze_dolot',xyz:mesh.xyz,tri:mesh.tri,mat:mesh.mat,normal:mesh.normal});assert.ok(a.hp.mesh);assert.ok(job2.terminated);
  assert.match(el('high-status').textContent,/pełna siatka/);
  const cachedMesh=a.hp.mesh,workerCount=FakeWorker.instances.length;el('high-poly').onclick();assert.equal(a.hp.enabled,false);assert.equal(a.hp.mesh,cachedMesh);el('high-poly').onclick();assert.equal(a.hp.enabled,true);assert.equal(a.hp.mesh,cachedMesh);assert.equal(FakeWorker.instances.length,workerCount);
- a.selectDev('termo');assert.ok(el('high-poly').disabled);assert.equal(a.hp.mesh,null);
- a.selectDev('glowica');let job3=FakeWorker.instances.at(-1);assert.ok(!job3.terminated);a.mode('model');assert.ok(job3.terminated);assert.equal(a.hp.mesh,null);
- a.mode('dev');a.selectDev('glowica');let job4=FakeWorker.instances.at(-1);el('high-poly').onclick();assert.ok(job4.terminated);assert.equal(a.hp.enabled,false);
+ a.selectDev('glowica');assert.ok(el('high-poly').disabled);assert.equal(a.hp.mesh,null);
+ a.selectDev('loze_wydech');let job3=FakeWorker.instances.at(-1);assert.ok(!job3.terminated);a.mode('model');assert.ok(job3.terminated);assert.equal(a.hp.mesh,null);
+ a.mode('dev');a.selectDev('loze_wydech');let job4=FakeWorker.instances.at(-1);el('high-poly').onclick();assert.ok(job4.terminated);assert.equal(a.hp.enabled,false);
  console.log('PASS High Poly button, progress, stale messages, cancellation on selection and exit, ordinary geometry unaffected.');
 
 // Invoke actual JS WebGL routing with a mock API; real shaders and large mesh
  // separately rendered using EGL/GLES. Verify allocation/cache and fallback.
- const p=a.byKey.glowica;const gpuMesh={xyz:p.xyz,normal:p.normal,tri:p.tri,mat:p.mat,vertexMat:new Uint8Array(p.xyz.length/3)};
- a.mode('dev');a.selectDev('glowica');
- a.hp.enabled=true;a.hp.key='glowica';a.hp.mesh=gpuMesh;a.hp.gpuFailed=false;
+ const p=a.byKey.loze_dolot;const gpuMesh={xyz:p.xyz,normal:p.normal,tri:p.tri,mat:p.mat,vertexMat:new Uint8Array(p.xyz.length/3)};
+ a.mode('dev');a.selectDev('loze_dolot');
+ a.hp.enabled=true;a.hp.key='loze_dolot';a.hp.mesh=gpuMesh;a.hp.gpuFailed=false;
  assert.equal(a.drawHighGPU(p,gpuMesh,1400,800),true);assert.equal(gpuBuffers,4);assert.equal(gpuDrawCalls,1);assert.equal(blits,1);
  assert.equal(a.drawHighGPU(p,gpuMesh,700,400),true);assert.equal(gpuBuffers,4);assert.equal(gpuDrawCalls,2);
  a.releaseHighGPU();assert.equal(gpuDeletes,4);
@@ -123,6 +157,7 @@ assert.equal(el('cad-download').hidden,false);assert.match(el('high-status').tex
 assert.ok(a.drawSceneGPU(1100,700,false));
 let b=gpuBuffers,d=gpuDrawCalls;
 assert.ok(a.drawSceneGPU(700,400,true));assert.equal(gpuBuffers,b);assert.ok(gpuDrawCalls>d);
+a.selectDev('glowica');assert.equal(el('cad-download').href,'assets/M54B30-head.step.zip');assert.ok(a.drawSceneGPU(1100,700,false));
 a.mode('bay');assert.ok(a.drawSceneGPU(800,500,false));
 a.mode('bearings');assert.ok(a.drawSceneGPU(800,500,false));
 a.mode('cycle');assert.ok(a.drawSceneGPU(800,500,true));

@@ -115,10 +115,14 @@ button,select,input { font: inherit; }
 <div class="status hint text-small" id="m-foot"><span id="m-hover">Obrót przeciągnięciem · zoom kółkiem lub dwoma palcami</span><span>R6 · 2979 cm³ · 231 KM</span></div>
 </div>
 <script src="assets/block-cad-packed.js"></script>
+<script src="assets/head-cad-data-0.js"></script>
+<script src="assets/head-cad-data-1.js"></script>
+<script src="assets/head-cad-data-2.js"></script>
+<script src="assets/head-cad-packed.js"></script>
 <script>
 (async()=>{
 "use strict";
-await globalThis.ATLAS_CAD_READY;
+await Promise.all([globalThis.ATLAS_CAD_READY,globalThis.ATLAS_HEAD_READY]);
 const TAU=Math.PI*2, R=Math.PI/180, {sin,cos,sqrt,abs,min,max,round}=Math;
 const axes=[[1,0,0],[0,1,0],[0,0,1]],X=axes[0],Y=axes[1],Z=axes[2];
 const add=(a,b)=>a.map((x,i)=>x+b[i]),mul=(a,n)=>a.map(x=>x*n),sub=(a,b)=>add(a,mul(b,-1)),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],lengthOf=a=>Math.hypot(...a),unit=a=>mul(a,1/(lengthOf(a)||1)),clamp=(n,a,b)=>min(b,max(a,n)),mix=(a,b,t)=>add(a,mul(sub(b,a),t));
@@ -138,17 +142,27 @@ function mount(k){
  return null
 }
 function loft(rows,axis,mat){
+ const P=(u,v,t)=>axis===Y?[u,t,v]:[u,v,t],rings=[],cols=[];
+ for(let [x,y,z,sx,sy,r,col] of rows){
+  r=min(r,sx/2,sy/2);let pts=[];
+  for(let [i,j,ang] of [[1,1,0],[-1,1,90],[-1,-1,180],[1,-1,270]]){
+   for(let q=0;q<=12;q++){
+    let a=(ang+90*q/12)*R,u=(sx/2-r)*i+r*cos(a),v=(sy/2-r)*j+r*sin(a);
+    pts.push(axis===Y?[x+u,y,z+v]:[x+u,y+v,z])
+   }
+  }rings.push(pts);cols.push(col??mat)
+ }
  let prev;
- for(let row of rows){
- let [x,y,z,sx,sy,r,col]=row,ax=sx/2,ay=sy/2; r=min(r,ax,ay);
- let pts=[];
- for(let [i,j,ang] of [[1,1,0],[-1,1,90],[-1,-1,180],[1,-1,270]]){
- for(let q=0;q<5;q++){
- let a=(ang+22.5*q)*R,u=(ax-r)*i+r*cos(a),v=(ay-r)*j+r*sin(a);
- pts.push(vertex(axis===Y?[x+u,y,z+v]:[x+u,y+v,z]))
- }}
- if(prev)strip(prev,pts,col??mat);else polygon(pts,mat);prev=pts
- }polygon(prev,mat)
+ for(let j=0;j<rings.length;j++){
+  const pts=rings[j],row=pts.map((v,i)=>{
+   let tang=sub(pts[(i+1)%pts.length],pts[(i+pts.length-1)%pts.length]);
+   let along=sub(rings[min(j+1,rings.length-1)][i],rings[max(0,j-1)][i]);
+   return vertex(v,unit(cross(tang,along)))
+  });
+  if(prev)strip(prev,row,cols[j]);prev=row;
+ }
+ polygon(rings[0].map(v=>vertex(v,mul(axis,-1))),mat);
+ polygon(rings[rings.length-1].map(v=>vertex(v,axis)),mat)
 }
 function detailHose(path,r,style,ends=true){
  tube(path,r,style,20,5);
@@ -167,43 +181,99 @@ function def(key,name,short,dir,view,place,note,near='',cy=-1){
  local=mount(key);part={key,name,short,grp,dir,view,place,note,near,cy,id:pieces.length+1,xyz:[],tri:[],mat:[],nodes:[],dyn:null};
  pieces.push(part);byKey[key]=part;return part
 }
-function vertex(v){if(local)v=local(v);part.xyz.push(...v);return part.xyz.length/3-1}
+function vertex(v,n){
+ if(local){if(n)n=unit(sub(local(n),local([0,0,0])));v=local(v)}
+ let i=part.xyz.length/3;part.xyz.push(...v);
+ if(n){if(!part.normal)part.normal=[];part.normal[3*i]=n[0];part.normal[3*i+1]=n[1];part.normal[3*i+2]=n[2]}
+ return i;
+}
 function face(a,b,c,m){part.tri.push(a,b,c);part.mat.push(m)}
 function quad(a,b,c,d,m){face(a,b,c,m);face(c,d,a,m)}
 function strip(a,b,m,closed=true){for(let i=0;i<a.length-(closed?0:1);i++){let j=(i+1)%a.length;quad(a[i],a[j],b[j],b[i],m)}}
 function polygon(a,m){for(let i=2;i<a.length;i++)face(a[0],a[i-1],a[i],m)}
 function basis(w){let a=unit(cross(abs(w[1])>.85?Z:Y,w));return [a,cross(w,a)]}
 function orient(c,u,v,t,rad){return [0,1,2].map(j=>c[j]+(u[j]*cos(t)+v[j]*sin(t))*rad)}
+// Chord-error driven circular resolution. Explicit hex/octagonal tooling
+// remains polygonal; round parts get analytic normals at the actual circle.
+function roundSegments(r,n,force=false){
+ if(!force&&n<=8)return n;
+ const a=Math.acos(clamp(1-.035/max(r,.035),-1,1));
+ return max(n,min(128,max(28,Math.ceil(Math.PI/max(.01,a)))))
+}
 function lathe(c,w,profile,m,n=28,closed=false){
- let [u,v]=basis(w),first,prev;
- for(let [d,r,color] of profile){let mid=add(c,mul(w,d)),a=[];for(let i=0;i<n;i++)a.push(vertex(orient(mid,u,v,i*TAU/n,r)));
- if(prev)strip(prev,a,color??m);else{first=a;if(!closed)polygon(a,m)}
- prev=a}
- if(closed)strip(prev,first,m);else polygon(prev,m)
+ let [u,v]=basis(w);n=roundSegments(max(...profile.map(p=>p[1])),n);
+ const poly=n<=8;
+ function row(d,r,N,radial){
+  let mid=add(c,mul(w,d)),a=[];
+  for(let i=0;i<n;i++){
+   let t=i*TAU/n,dir=add(mul(u,cos(t)),mul(v,sin(t)));
+   let normal=poly&&radial?null:unit(add(mul(dir,N[0]),mul(w,N[1])));
+   a.push(vertex(add(mid,mul(dir,r)),normal))
+  }return a;
+ }
+ for(let i=1;i<profile.length+(closed?1:0);i++){
+  let [d0,r0]=profile[i-1],[d1,r1,col]=profile[i%profile.length],N=[d1-d0,r0-r1];
+  if(abs(N[0])+abs(N[1])<1e-8)continue;
+  strip(row(d0,r0,N,true),row(d1,r1,N,true),col??m)
+ }
+ if(!closed){
+  let [d0,r0]=profile[0],[d1,r1]=profile[profile.length-1];
+  polygon(row(d0,r0,[0,-1],false),m);polygon(row(d1,r1,[0,1],false),m)
+ }
 }
 function cyl(c,w,r,h,m,n=28,b=0){let l=h/2; b=min(b,l*.9,r*.8);lathe(c,w,b?[[-l,r-b],[-l+b,r],[l-b,r],[l,r-b]]:[[-l,r],[l,r]],m,n)}
 function ring(c,w,r,ri,h,m,n=32){let t=h/2;lathe(c,w,[[-t,r-.8],[.8-t,r],[t-.8,r],[t,r-.8],[t,ri],[-t,ri]],m,n,true)}
 function rod(a,b,r,m,n=12){let v=sub(b,a);cyl(mix(a,b,.5),unit(v),r,lengthOf(v),m,n)}
 function plate(c,w,sx,sy,h,m,b=0,rot=0){
  let [u,v]=basis(w),cs=cos(rot),ss=sin(rot),prev;
- let f=(x,y,z)=>vertex([0,1,2].map(i=>c[i]+w[i]*z+u[i]*(x*cs-y*ss)+v[i]*(x*ss+y*cs)));
- b=min(sx*.45,sy*.45,b);let k=min(h*.34,b*.44);
- for(let [z,off] of k?[[-h/2,k],[k-h/2,0],[h/2-k,0],[h/2,k]]:[[-h/2,0],[h/2,0]]){
- let a=sx/2-off,d=sy/2-off,r=b-off,L=(b?[[-a+r,-d],[a-r,-d],[a,-d+r],[a,d-r],[a-r,d],[-a+r,d],[-a,d-r],[-a,-d+r]]:[[-a,-d],[a,-d],[a,d],[-a,d]]).map(([x,y])=>f(x,y,z));
- if(prev)strip(prev,L,m);else polygon(L,m);prev=L}polygon(prev,m)
+ let f=(x,y,z)=>add(c,add(mul(w,z),add(mul(u,x*cs-y*ss),mul(v,x*ss+y*cs))));
+ b=min(sx*.45,sy*.45,b);
+ if(!b){let A=[[-sx/2,-sy/2],[sx/2,-sy/2],[sx/2,sy/2],[-sx/2,sy/2]];
+  let a=A.map(([x,y])=>vertex(f(x,y,-h/2))),d=A.map(([x,y])=>vertex(f(x,y,h/2)));
+  polygon(a,m);strip(a,d,m);polygon(d,m);return
+ }
+ let k=min(h*.34,b*.44),rows=[],N=max(3,Math.ceil(roundSegments(b,12,true)/4)),B=min(8,max(3,Math.ceil(roundSegments(k,12,true)/4)));
+ // Actual quarter-circle edge radius k; separate coplanar caps.
+ for(let sign of [-1,1]){
+  for(let j=0;j<=B;j++){
+   let t=(sign<0?j:B-j)*Math.PI/(2*B);
+   rows.push([sign*(h/2-k*(1-cos(t))),k*(1-sin(t)),sin(t),sign*cos(t)])
+  }
+ }
+ function profile(z,off,rad,axial){
+  const a=sx/2-off,d=sy/2-off,r=b-off,L=[];
+  for(let [i,j,t0] of [[1,1,0],[-1,1,90],[-1,-1,180],[1,-1,270]])for(let q=0;q<=N;q++){
+   let t=(t0+q*90/N)*R,ct=cos(t),st=sin(t),x=(a-r)*i+r*ct,y=(d-r)*j+r*st;
+   let n=add(mul(w,axial),add(mul(u,rad*(ct*cs-st*ss)),mul(v,rad*(ct*ss+st*cs))));
+   L.push(vertex(f(x,y,z),unit(n)))
+  }return L
+ }
+ for(let [z,off,rad,axial] of rows){let a=profile(z,off,rad,axial);if(prev)strip(prev,a,m);prev=a}
+ polygon(profile(-h/2,k,0,-1),m);polygon(profile(h/2,k,0,1),m)
 }
 function box(x,y,z,w,h,d,m,b=0){plate([x,y,z],Y,w,d,h,m,b)}
 function tube(points,r,m,n=14,steps=4,oval=1){
- let a=[],prev,U;
+ let a=[],prev,U,first,last;n=roundSegments(r*max(1,oval),n,true);
  for(let i=0;i<points.length-1;i++){
- let p=points[i],q=points[i+1],A=mul(sub(q,points[i-1]||p),.5),B=mul(sub(points[i+2]||q,p),.5);
- for(let k=0;k<steps;k++){
- let t=k/steps,s=1-t;a.push([0,1,2].map(j=>p[j]*s*s*(1+2*t)+q[j]*t*t*(1+2*s)+t*s*(s*A[j]-t*B[j]))) }}
+  let p=points[i],q=points[i+1],A=mul(sub(q,points[i-1]||p),.5),B=mul(sub(points[i+2]||q,p),.5);
+  let count=r>=5?min(48,max(steps*2,Math.ceil(lengthOf(sub(q,p))/6))):steps;
+  for(let k=0;k<count;k++){
+   let t=k/count,s=1-t;a.push([0,1,2].map(j=>p[j]*s*s*(1+2*t)+q[j]*t*t*(1+2*s)+t*s*(s*A[j]-t*B[j])))
+  }
+ }
  a.push(points[points.length-1]);
  for(let i=0;i<a.length;i++){
- let w=unit(sub(a[i+1]||a[i],a[i-1]||a[i]));U=U?unit(cross(cross(w,U),w)):basis(w)[0];
- let v=mul(cross(w,U),oval),row=[];for(let j=0;j<n;j++)row.push(vertex(orient(a[i],U,v,j*TAU/n,r)));
- if(prev)strip(prev,row,m);else polygon(row,m);prev=row}polygon(prev,m)
+  let w=unit(sub(a[i+1]||a[i],a[i-1]||a[i]));U=U?unit(cross(cross(w,U),w)):basis(w)[0];
+  if(lengthOf(U)<.01)U=basis(w)[0];
+  let v=cross(w,U),pts=[],row=[];
+  for(let j=0;j<n;j++){
+   let t=j*TAU/n,p=orient(a[i],U,mul(v,oval),t,r);
+   pts.push(p);row.push(vertex(p,unit(add(mul(U,cos(t)),mul(v,sin(t)/oval)))))
+  }
+  if(prev)strip(prev,row,m);else first=[pts,mul(w,-1)];prev=row;last=[pts,w]
+ }
+ polygon(first[0].map(p=>vertex(p,first[1])),m);
+ polygon(last[0].map(p=>vertex(p,last[1])),m)
 }
 const al=0,ed=1,st=2,iron=3,bk=4,ru=5,bronze=6,cu=7,blue=8,red=9,white=10,gold=11,cast=12,mid=13,oil=14;
 function bolt(c,w=Z,r=5){cyl(c,w,r*1.35,1.8,iron,12);cyl(add(c,mul(w,r*.55)),w,r,r*.93,ed,6);cyl(add(c,mul(w,r*1.04)),w,r*.54,.5,iron,6)}
@@ -213,8 +283,7 @@ const pair=[-1,1],six=[0,1,2,3,4,5];
 const F=[0,8],T=[40,74],I=[73,21],E=[-72,20],U=[-30,-35],V=[46,26],B=[144,12];
 grp=0;
 // Exact CAD source lives in cad/block_m54.py and the STEP archive.
-function loadCADBlock(p){
- const d=globalThis.ATLAS_CAD_BLOCK;
+function loadCAD(p,d,note,path){
  if(!d)return false;
  try{
   if(d.format!=='atlas-cad-v1'||d.units!=='mm')throw Error('CAD format');
@@ -228,9 +297,9 @@ function loadCADBlock(p){
   const tri=decode(d.tri,Uint32Array,d.triangleCount*3),mat=decode(d.mat,Uint8Array,d.triangleCount);
   if(tri.some(i=>i>=d.vertexCount)||mat.some(i=>i>=16))throw Error('CAD indices');
   p.xyz=Float32Array.from(pos,v=>v*d.positionScale);p.normal=Float32Array.from(nor,v=>v*d.normalScale);p.tri=tri;p.mat=mat;p.cad=true;
-  p.note='Rekonstrukcja odlewu M54B30 w geometrii CAD (Open CASCADE): jedna bryła aluminiowa z ciągłymi podparciami sześciu suchych tulei Ø84, 14 ślepych otworów śrub głowicy, sześć mocowań filtra oleju, gniazda czujników, płaszcz wodny, zaokrąglone żebra i siedem gniazd podpór wału. Teselacja na potrzeby WebGL2; źródłowa geometria rekonstrukcji B-Rep w STEP. Obrys i niepotwierdzone wymiary są przybliżone — model nie jest dokumentacją produkcyjną.';
+  p.note=note;p.cadPath=path;p.cadDeflection=d.linearDeflection;
   return true;
- }catch(e){console.warn('AtlasM54: brak prawidłowej siatki CAD bloku',e);return false}
+ }catch(e){console.warn('AtlasM54: brak prawidłowej siatki CAD części',e);return false}
 }
 def('blok','Blok silnika','Blok',[0,0,0],E,'Między głowicą a miską olejową, wzdłuż osi wału.','Aluminiowy odlew M54B30: sześć otwartych cylindrów Ø84 mm z żeliwnymi tulejami, płaszcz wodny, użebrowanie skrzyni korbowej, siedem gniazd podpór wału i obrobione powierzchnie montażowe. Układ odlewu porównano z rysunkiem katalogowym BMW 00047760; gniazda łożyskowania mają nominalnie Ø65 mm. Pokrywy, panewki i ich śruby można rozdzielić w atlasie. Bryła oraz położenia pozostałych detali są nadal przybliżone.','glowica tlok1 wal podpory panewki_gorne panewki_dolne sruby_podpor lapy');
 {
@@ -260,7 +329,7 @@ function sheet(axis,lo,hi,bounds,f,m,step=4,edge=m){
  let A=Array.from({length:nv+1},(_,j)=>Array.from({length:nu+1},(_,i)=>{let u=u0+i*du,v=v0+j*dv;return[u,v,f(u,v)]}));
  for(let j=0;j<nv;j++){let i=0;while(i<nu){let a=A[j][i],b=A[j][i+1],c=A[j+1][i+1],d=A[j+1][i];if([a,b,c,d].every(q=>q[2]>=0)){let end=i+1;while(end<nu&&A[j][end+1][2]>=0&&A[j+1][end+1][2]>=0)end++;fill([a,A[j][end],A[j+1][end],d],[]);i=end}else{if([a,b,c,d].some(q=>q[2]>=0)){tri(a,b,c);tri(a,c,d)}i++}}}
 }
-const CAD=loadCADBlock(part);
+const CAD=loadCAD(part,globalThis.ATLAS_CAD_BLOCK,'Rekonstrukcja odlewu M54B30 w geometrii CAD (Open CASCADE): jedna bryła aluminiowa z ciągłymi podparciami sześciu suchych tulei Ø84, 14 ślepych otworów śrub głowicy, sześć mocowań filtra oleju, gniazda czujników, płaszcz wodny, zaokrąglone żebra i siedem gniazd podpór wału. Teselacja na potrzeby WebGL2; źródłowa geometria rekonstrukcji B-Rep w STEP. Obrys i niepotwierdzone wymiary są przybliżone — model nie jest dokumentacją produkcyjną.','assets/M54B30-block.step.zip');
 if(!CAD){
 // Deck outline: previous reconstruction of casting 7502903, compared with ETK 00047760; no production dimensions.
 function deckOutline(x,z){
@@ -827,7 +896,10 @@ function buildLOD(build){
  part={xyz:[],tri:[],mat:[]};build(true);
  target.lod=part;part=target;build(false)
 }
-buildLOD(low=>{
+const headCAD=loadCAD(part,globalThis.ATLAS_CAD_HEAD,
+ 'Głowica CAD B-Rep: odlew aluminiowy, 24 gniazda zaworowe i 24 prowadnice jako oddzielne bryły, komory spalania, kanały dolotowe i wydechowe, otwarta galeria wałków, płaszczyzna i otwory mocujące. Zaokrąglenia CAD, teselacja 0,015 mm. Kontury i kanały bez danych fabrycznych są przybliżone.',
+ 'assets/M54B30-head.step.zip');
+if(!headCAD)buildLOD(low=>{
  netMesh([-110,110,210,324,-302,305],low?3.2:1.65,headField,al);
  addValveSeats(low?40:96);
 });
@@ -871,7 +943,7 @@ headHighWorkerSource=[
  let part,local=null;`,
  ...[h2,h3,chamberZ,mainZ,rb,slot,tubeS,drill].map((fn,i)=>'const '+['h2','h3','chamberZ','mainZ','rb','slot','tubeS','drill'][i]+'='+fn.toString()+';'),
  'const cut=(d,h)=>{let b=-h,t=max(1-abs(d-b),0);return max(d,b)+.25*t*t};',
- ...[vertex,face,quad,strip,polygon,basis,orient,lathe,camWell,headField,makeCarrierField,highNetMesh,addValveSeats].map(fn=>fn.toString()),
+ ...[vertex,face,quad,strip,polygon,basis,orient,roundSegments,lathe,camWell,headField,makeCarrierField,highNetMesh,addValveSeats].map(fn=>fn.toString()),
  `onmessage=e=>{
  let key=e.data.key;
  try{
@@ -885,7 +957,7 @@ headHighWorkerSource=[
    highNetMesh([cx-32,cx+32,281,324,-290,290],.60,makeCarrierField(side),al,progress);
   }else throw Error('Unsupported part');
   let xyz=new Float32Array(part.xyz),normal=new Float32Array(xyz.length),tri=new Uint32Array(part.tri),mat=new Uint8Array(part.mat),vertexMat=new Uint8Array(xyz.length/3);
-  normal.set(part.normal);
+  for(let i=0;i<part.normal.length;i++)normal[i]=part.normal[i]||0;
   for(let i=0,j=0;i<tri.length;i+=3,j++){vertexMat[tri[i]]=mat[j];vertexMat[tri[i+1]]=mat[j];vertexMat[tri[i+2]]=mat[j]}
   part=null;
   postMessage({type:'done',key,xyz,normal,tri,mat,vertexMat},[xyz.buffer,normal.buffer,tri.buffer,mat.buffer,vertexMat.buffer]);
@@ -1664,7 +1736,7 @@ local=null;
 for(let part of pieces)for(let p of part.lod?[part,part.lod]:[part]){
  if(!p.xyz.length||p.mat.some(m=>m==null)||p.xyz.some(q=>!Number.isFinite(q)))throw Error(p.key);
  p.xyz=new Float32Array(p.xyz);p.tri=new Uint32Array(p.tri);p.mat=new Uint8Array(p.mat);p.out=new Float32Array(p.xyz.length);
- if(p.normal){let n=new Float32Array(p.xyz.length);n.set(p.normal);p.normal=n;p.normalOut=new Float32Array(n.length);p.light=new Float32Array(n.length)}}
+ if(p.normal){let n=new Float32Array(p.xyz.length);for(let i=0;i<p.normal.length;i++)n[i]=p.normal[i]||0;p.normal=n;p.normalOut=new Float32Array(n.length);p.light=new Float32Array(n.length)}}
 
 const palette=[
  [173,183,193,.63],[211,217,221,.85],[137,149,162,.95],[68,76,88,.58],[42,49,60,.27],[26,31,38,.14],[165,119,78,.68],[194,97,46,.65],[36,124,201,.59],[225,55,33,.42],[230,235,239,.53],[210,160,63,.68],[130,140,149,.4],[63,71,81,.32],[106,78,50,.44],[239,220,165,.13]];
@@ -2297,15 +2369,15 @@ function request(quick=false){
  if(quick&&!playing)settle=setTimeout(()=>{if(!playing)request(false)},155)
 }
 
-function currentHighKey(){return state.view==='dev'&&state.solo&&highKeys.has(state.sel)?state.sel:''}
+function currentHighKey(){return state.view==='dev'&&state.solo&&highKeys.has(state.sel)&&!byKey[state.sel]?.cad?state.sel:''}
 function syncHigh(){
  const key=currentHighKey(),btn=$('high-poly'),status=$('high-status'),p=byKey[state.sel];
  btn.disabled=!key;btn.setAttribute('aria-pressed',String(!!(key&&hp.enabled)));
  let mesh=hp.key===key&&hp.enabled?hp.mesh:null;
  $('cad-download').hidden=!p?.cad;
- if(p?.cad)status.textContent='CAD B-Rep / STEP · teselacja 0,025 mm';
- else if(p?.key==='blok')status.textContent='CAD: brak pliku siatki · poprzedni model';
- else if(!key)status.textContent=state.view==='dev'?'High Poly: dla głowicy i dwóch listew łożyskowania':'';
+ if(p?.cad){$('cad-download').href=p.cadPath;$('cad-download').textContent='STEP części';status.textContent='CAD B-Rep / STEP · teselacja '+String(p.cadDeflection).replace('.',',')+' mm';}
+ else if(p?.key==='blok'||p?.key==='glowica')status.textContent='CAD: brak pliku siatki · poprzedni model';
+ else if(!key)status.textContent=state.view==='dev'?'High Poly: dla części bez gotowej geometrii CAD':'';
  else if(!hp.enabled)status.textContent='High Poly: wyłączone';
  else if(hp.error)status.textContent='High Poly niedostępne: '+hp.error;
  else if(hp.worker)status.textContent='High Poly: generowanie '+round(hp.progress*100)+'% · zwykły model dostępny';

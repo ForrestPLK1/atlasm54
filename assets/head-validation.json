@@ -1,0 +1,35 @@
+{
+  "solids": 49,
+  "casting_mm3": 6404612.558862,
+  "casting_faces": 1979,
+  "checks": {
+    "seat insert intersection": {
+      "residual_mm3": 0,
+      "probe_mm3": 28621.47156090702
+    },
+    "guide insert intersection": {
+      "residual_mm3": 0,
+      "probe_mm3": 30400.5637902577
+    },
+    "14 bolt holes": {
+      "residual_mm3": 0,
+      "probe_mm3": 111759.01705880332
+    },
+    "6 spark plug bores": {
+      "residual_mm3": 0,
+      "probe_mm3": 87406.1447904121
+    },
+    "24 valve throat bores": {
+      "residual_mm3": 0,
+      "probe_mm3": 206669.64130047796
+    },
+    "24 guide bores": {
+      "residual_mm3": 0,
+      "probe_mm3": 13123.060832575278
+    },
+    "12 manifold openings": {
+      "residual_mm3": 0,
+      "probe_mm3": 133662.33999662584
+    }
+  }
+}
