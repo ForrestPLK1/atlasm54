@@ -4,11 +4,19 @@ Interaktywny atlas 3D BMW E46 330Ci Coupé (01/2001, Europa, automat). Niezależ
 
 ## Uruchomienie
 
-Otwórz `index.html` w nowoczesnej przeglądarce. Nie wymaga instalacji, serwera, bibliotek zewnętrznych ani pobierania modeli 3D.
+Rozpakuj cały katalog. Otwórz `index.html` w nowoczesnej przeglądarce z obsługą DecompressionStream. Plik korzysta z sąsiedniego folderu `assets`. Serwer jest opcjonalny.
 
-## Kod
+Kliknij **E46 + M54**, żeby zobaczyć silnik w skorupie. Kolejne kliknięcie **Goła skorupa** ukryje silnik i belkę. Wróć przyciskiem **Pod maską**. Widok komory zachowuje wcześniejsze, uproszczone elementy nadwozia.
 
-`index.html` zawiera proceduralną geometrię poszczególnych zespołów, własny renderer trójkątów na Canvas 2D, logikę kamery i interakcje oraz animację mechanizmu korbowego. Pierwszy import zachowuje cały model z atlasu źródłowego; dodano jedynie samodzielny dokument HTML i style kontrolek.
+[![E46 330Ci z silnikiem w atlasie](docs/cad/e46-whole.jpg)](docs/cad/e46-whole.jpg)
+
+[Goła skorupa](docs/cad/e46-side.jpg) · [Tył](docs/cad/e46-rear.jpg) · [Komora](docs/cad/e46-fit.jpg) · [Rysunki, galerie i skany](docs/cad/E46-referencje.md) · [Eksport i testy](docs/handoff/2026-12-23-e46-skorupa.md)
+
+## Kod i CAD
+
+Atlas łączy geometrię proceduralną z siatkami CAD. Korzysta z WebGL2 i ma awaryjny renderer CPU. Skorupa i belka są osobnymi elementami atlasu. Eksport `python3 cad/e46_assembly.py eksport` tworzy dwa pliki STEP z nazwanymi częściami, w milimetrach i w pionowym układzie samochodu. Wymaga CadQuery, NumPy i SciPy. Pliki STEP w katalogu `assets` są zapisane w układzie silnika przed obrotem o 30°.
+
+W eksporcie STEP silnik ma 16 zespołów CAD, uproszczoną miskę z kołnierzem oraz mocowania. Atlas dodatkowo pokazuje elementy proceduralne, m.in. pokrywy, wentylator i układ wydechowy.
 
 ## Cel dalszych prac
 
@@ -20,7 +28,7 @@ Otwórz `index.html` w nowoczesnej przeglądarce. Nie wymaga instalacji, serwera
 
 **330Ci Coupé · 01/2001 · Europa · automat** Stoisz przed autem. Chłodnica jest na dole ekranu, a podszybie u góry. Kliknij część lub wybierz ją z indeksu. Użyj **Zbliż część**, aby zobaczyć, co znajduje się obok niej.
 
-**Zakres modelu.** 105 części i zespołów w 14 widokach. Podstawą rekonstrukcji są katalogi części i dokumentacja M54. Kształty odlewów, położenie osi, mocowania i przebieg przewodów pozostają przybliżone. Brakuje m.in. pełnej wiązki i części drobnych złączy. Model nie został sprawdzony na konkretnym egzemplarzu.
+**Zakres modelu.** 113 części i zespołów w 19 widokach, wliczając DEV. Podstawą rekonstrukcji są katalogi części i dokumentacja M54. Kształty odlewów, położenie osi, mocowania i przebieg przewodów pozostają przybliżone. Brakuje m.in. pełnej wiązki i części drobnych złączy. Model nie został sprawdzony na konkretnym egzemplarzu.
 
 ## Jak odnaleźć części
 

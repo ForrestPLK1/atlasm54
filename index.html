@@ -60,11 +60,12 @@ button,select,input { font: inherit; }
 </style>
 <div class="topbar">
 <label class="field"><span class="form-label">Widok</span><select class="form-select" id="m-view">
-<option value="bay">Pod maską</option><option value="model">Sam silnik</option><option value="front">Przód</option><option value="drive">Paski i rolki</option><option value="coolant">Chłodzenie i ATF</option><option value="induct">Droga powietrza</option><option value="inlet">Strona dolotu</option><option value="exhaust">Strona wydechu</option><option value="top">Góra</option><option value="base">Spód</option><option value="back">Tył</option><option value="inside">Wnętrze</option><option value="bearings">Łożyskowanie wału</option><option value="head">Głowica z łożami</option><option value="split">Rozstrzelony</option><option value="cycle">Cykl pracy</option><option value="dev">DEV · pojedyncza część</option>
+<option value="bay">Pod maską</option><option value="e46">E46 330Ci + M54B30</option><option value="shell">E46 · goła skorupa</option><option value="model">Sam silnik</option><option value="front">Przód</option><option value="drive">Paski i rolki</option><option value="coolant">Chłodzenie i ATF</option><option value="induct">Droga powietrza</option><option value="inlet">Strona dolotu</option><option value="exhaust">Strona wydechu</option><option value="top">Góra</option><option value="base">Spód</option><option value="back">Tył</option><option value="inside">Wnętrze</option><option value="bearings">Łożyskowanie wału</option><option value="head">Głowica z łożami</option><option value="split">Rozstrzelony</option><option value="cycle">Cykl pracy</option><option value="dev">DEV · pojedyncza część</option>
 </select></label>
 <label class="field"><span class="form-label" id="m-count">Indeks części</span><select id="m-part" class="form-select" aria-labelledby="m-count"><option value="">Wybierz część</option></select></label>
 </div>
 <div class="arow" id="m-bar">
+<button class="btn" id="m-e46" type="button" aria-pressed="false">E46 + M54</button>
 <button class="btn" id="m-bay" type="button">Sam silnik</button>
 <button class="btn" id="m-in" type="button" aria-pressed="false">Wnętrze</button>
 <button class="btn" id="m-ex" type="button" aria-pressed="false">Rozsuń</button>
@@ -141,10 +142,14 @@ button,select,input { font: inherit; }
 <script src="assets/wkladpow-cad-packed.js"></script>
 <script src="assets/klapafil-cad-packed.js"></script>
 <script src="assets/kanal-cad-packed.js"></script>
+<script src="assets/skorupa-cad-data-0.js"></script>
+<script src="assets/skorupa-cad-data-1.js"></script>
+<script src="assets/skorupa-cad-packed.js"></script>
+<script src="assets/belka-cad-packed.js"></script>
 <script>
 (async()=>{
 "use strict";
-await Promise.all([globalThis.ATLAS_CAD_READY,globalThis.ATLAS_HEAD_READY,globalThis.ATLAS_TIMING_READY,globalThis.ATLAS_INTAKE_READY,globalThis.ATLAS_USZCZ_READY,globalThis.ATLAS_LANCUCH_READY,globalThis.ATLAS_VANOS_READY,globalThis.ATLAS_DISA_READY,globalThis.ATLAS_PRZEP_READY,globalThis.ATLAS_GUMA_READY,globalThis.ATLAS_ICV_READY,globalThis.ATLAS_MAF_READY,globalThis.ATLAS_AIRBOX_READY,globalThis.ATLAS_WKLADPOW_READY,globalThis.ATLAS_KLAPAFIL_READY,globalThis.ATLAS_KANAL_READY]);
+await Promise.all([globalThis.ATLAS_SKORUPA_READY,globalThis.ATLAS_BELKA_READY,globalThis.ATLAS_CAD_READY,globalThis.ATLAS_HEAD_READY,globalThis.ATLAS_TIMING_READY,globalThis.ATLAS_INTAKE_READY,globalThis.ATLAS_USZCZ_READY,globalThis.ATLAS_LANCUCH_READY,globalThis.ATLAS_VANOS_READY,globalThis.ATLAS_DISA_READY,globalThis.ATLAS_PRZEP_READY,globalThis.ATLAS_GUMA_READY,globalThis.ATLAS_ICV_READY,globalThis.ATLAS_MAF_READY,globalThis.ATLAS_AIRBOX_READY,globalThis.ATLAS_WKLADPOW_READY,globalThis.ATLAS_KLAPAFIL_READY,globalThis.ATLAS_KANAL_READY]);
 const TAU=Math.PI*2, R=Math.PI/180, {sin,cos,sqrt,abs,min,max,round}=Math;
 const axes=[[1,0,0],[0,1,0],[0,0,1]],X=axes[0],Y=axes[1],Z=axes[2];
 const add=(a,b)=>a.map((x,i)=>x+b[i]),mul=(a,n)=>a.map(x=>x*n),sub=(a,b)=>add(a,mul(b,-1)),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],lengthOf=a=>Math.hypot(...a),unit=a=>mul(a,1/(lengthOf(a)||1)),clamp=(n,a,b)=>min(b,max(a,n)),mix=(a,b,t)=>add(a,mul(sub(b,a),t));
@@ -1838,6 +1843,17 @@ for(let s of pair){for(let z of [-260,-35,31,188,416])bolt([s*343,-271,z],[0,-1,
 tube([[-387,-90,-50],[-246,-146,-31],[-180,-186,-9],[0,-202,24],[196,-178,-9],[225,-146,-31],[388,-90,-50]],30,iron,10,3);
 for(let x of [-182,216]){cyl([x,-141,-27],Y,45,33,cast,22,4);bolt([x,-161,-26],[0,-1,0],8)}
 
+// The BIW is an alternative to the legacy bay panels. Preserve all prior IDs.
+grp=9;
+for(const [id,title,short,angle,location,note,near] of [
+ ['skorupa','Skorupa BMW E46 330Ci Coupé','Skorupa E46',[54,24],'Nadwozie bez drzwi, szyb, błotników przednich i pokryw.','Rekonstrukcja orientacyjna w skali 1:1. Poszycia, podłoga i podłużnice są osobnymi bryłami. Wymiarów nie należy stosować do napraw powypadkowych.','belka lapy blok'],
+ ['belka','Belka pod silnikiem E46','Belka M54',[-31,27],'Między podłużnicami, pod miską olejową.','Uproszczona belka dopasowana do położenia poduszek silnika w atlasie. Otwory i punkty podparcia wymagają pomiaru na aucie.','lapy miska skorupa']
+]){
+ const mesh=globalThis['ATLAS_CAD_'+id.toUpperCase()];
+ if(!mesh)continue;
+ const panel=def(id,title,short,[0,0,0],angle,location,note,near);
+ if(!loadCAD(panel,mesh,note,'assets/M54B30-'+id+'.step.zip')){pieces.pop();delete byKey[id]}
+}
 local=null;
 for(let part of pieces)for(let p of part.lod?[part,part.lod]:[part]){
  if(!p.xyz.length||p.mat.some(m=>m==null)||p.xyz.some(q=>!Number.isFinite(q)))throw Error(p.key);
@@ -1846,14 +1862,19 @@ for(let part of pieces)for(let p of part.lod?[part,part.lod]:[part]){
 
 const palette=[
  [173,183,193,.63],[211,217,221,.85],[137,149,162,.95],[68,76,88,.58],[42,49,60,.27],[26,31,38,.14],[165,119,78,.68],[194,97,46,.65],[36,124,201,.59],[225,55,33,.42],[230,235,239,.53],[210,160,63,.68],[130,140,149,.4],[63,71,81,.32],[106,78,50,.44],[239,220,165,.13]];
+const chassisKeys=new Set(['skorupa','belka']);
+const installed=new Set(pieces.filter(p=>p.grp!==9).map(p=>p.key));
+for(const key of ['skorupa','belka','airbox','klapafil','wkladpow','kanal','maf','zbwsp'])installed.add(key);
 const systems={
+ e46:installed,
+ shell:new Set(['skorupa']),
  drive:new Set('alt wsp ac kolo pompa tlumik pas acpas nap rolka napac'.split(' ')),
  coolant:new Set('pompa kolo went termo chlodnica tunel zbiornik gorny dolny cztemp termonat plytaat atf poziomplyn'.split(' ')),
  induct:new Set('kanal airbox klapafil wkladpow maf guma przep icv disa dolot'.split(' ')),
  bearings:new Set('blok panewki_gorne wal panewki_dolne podpory sruby_podpor'.split(' ')),
  head:new Set('glowica loze_dolot loze_wydech'.split(' '))
 };
-const presets={bay:[0,68],drive:[0,0],coolant:[148,20],induct:[64,44],model:[30,44],front:[0,2],inlet:[91,14],exhaust:[-92,12],top:[0,90],back:[180,9],base:[-25,-75],inside:[72,17],bearings:[48,18],head:[54,33],split:[47,17],cycle:[84,8],dev:[40,30]};
+const presets={e46:[47,27],shell:[-57,21],bay:[0,68],drive:[0,0],coolant:[148,20],induct:[64,44],model:[30,44],front:[0,2],inlet:[91,14],exhaust:[-92,12],top:[0,90],back:[180,9],base:[-25,-75],inside:[72,17],bearings:[48,18],head:[54,33],split:[47,17],cycle:[84,8],dev:[40,30]};
 const bearingExplode={blok:0,panewki_gorne:-165,wal:-320,panewki_dolne:-500,podpory:-585,sruby_podpor:-750};
 let state={lock:false,persp:true,view:'bay',yaw:0,pitch:68,angle:0,sel:'',explode:0,hidden:new Set(),fan:true,solo:false,labels:true,zoom:1,px:0,py:0,cyl:0};
 const cycling=()=>state.view==='cycle',internal=new Set(['wal','walki','lancuch','zawory','swiece','tarcza','vanos','cewki','podpory','panewki_gorne','panewki_dolne','sruby_podpor']);
@@ -1861,6 +1882,7 @@ function shown(p){
  if(state.solo)return p.key===state.sel;
  if(state.hidden.has(p.key))return false;
  if(systems[state.view])return systems[state.view].has(p.key)&&(p.key!=='went'||state.fan);
+ if(chassisKeys.has(p.key))return false;
  if(p.grp===9&&state.view!=='bay')return false;
  if(cycling())return p.key==='wal'||p.cy>=0;
  if(state.view==='inside')return p.cy>=0||internal.has(p.key);
@@ -2028,6 +2050,7 @@ function paint(){
 }
 const defaultList='vanos termo oslona dolot alt miska disa pokfil alt kolo kat tarcza bagnet wydech0 guma pokrywa korek glowica';
 const lists={
+ e46:'skorupa belka lapy blok klapafil',shell:'skorupa',
  drive:'kolo napac alt wsp tlumik ac rolka nap acpas pas',
  coolant:'termo zbiornik atf gorny dolny went pompa chlodnica termonat',
  induct:'klapafil dolot disa kanal guma maf przep airbox',
@@ -2088,7 +2111,7 @@ function mark(){
  return
  }
  let info=anchors(),narrow=w<552,sel=state.sel;
- let items=sel?[sel]:[...new Set(((state.fan&&state.view!=='bay'?'went ':'')+(lists[state.view]||defaultList)+' '+defaultList+' '+pieces.map(p=>p.key).join(' ')).split(' '))];
+ let items=sel?[sel]:['shell','e46'].includes(state.view)?lists[state.view].split(' '):[...new Set(((state.fan&&state.view!=='bay'?'went ':'')+(lists[state.view]||defaultList)+' '+defaultList+' '+pieces.map(p=>p.key).join(' ')).split(' '))];
  let sides={L:[],R:[]},cap=narrow?(w<390?1:2):3,filled=0;
  for(let key of items){
  let p=byKey[key];if(!p)continue;let a=info[p.id];if(!a.n||(!sel&&a.n<max(39,(W/artW)*(H/artH)*55)))continue;
@@ -2587,6 +2610,7 @@ function togglePlay(){
  anim=requestAnimationFrame(run)
 }
 const specs={
+ skorupa:'Rozstaw osi 2725 mm · parametryczne przybliżenie E46/2',
  wkladol:'Wzorzec wymiarowy MANN-FILTER HU 925/4 x · Ø 83 × 104 mm · otwór Ø 42 mm',
  wkladpow:'Wzorzec wymiarowy MANN-FILTER C 25 114/1 · 243 × 178 × 58 mm',
  mikrowklad:'Wzorzec wymiarowy MANN-FILTER CUK 6724 · 660 × 95 × 20 mm',
@@ -2634,10 +2658,13 @@ function sync(){
   syncHigh();
  }
  $('close').hidden=d;$('solo').hidden=d;
+ $('e46').textContent=state.view==='e46'?'Goła skorupa':'E46 + M54';
+ pressed('e46',state.view==='e46'||state.view==='shell');
+ $('e46').disabled=!byKey.skorupa||!byKey.belka;
  $('bay').textContent=state.view==='bay'&&!s?'Sam silnik':'Pod maską';
  for(let [id,m] of [['run','cycle'],['in','inside'],['ex','split']])pressed(id,state.view===m&&!s);
  $('cycle').hidden=!c;$('gapbox').hidden=!['split','bearings'].includes(state.view)||s;
- $('fan-wrap').hidden=c||['inside','drive','induct','bearings','head'].includes(state.view)||s;
+ $('fan-wrap').hidden=c||['shell','inside','drive','induct','bearings','head'].includes(state.view)||s;
  $('persp-wrap').hidden=s||!['bay','model','induct','coolant'].includes(state.view);$('persp').checked=state.persp;
  $('labels-wrap').hidden=c||s;
  $('fan').checked=state.fan&&!state.hidden.has('went');$('labels').checked=state.labels;
@@ -2660,6 +2687,7 @@ function sync(){
  }
 }
 function mode(k){
+ if((k==='e46'||k==='shell')&&(!byKey.skorupa||!byKey.belka))k='bay';
  if(k==='dev'){
   if(!developing())devReturnView=state.view;
   let initial=byKey[state.sel]?.key||lastDevKey||pieces[0]?.key;
@@ -2667,7 +2695,7 @@ function mode(k){
   selectDev(initial);return;
  }
  if(developing()){$('dev-search').value='';devMatches=pieces.slice();fillIndex();stopHigh()}
- pause();state.view=k;state.back=null;setPose(presets[k]);state.solo=false;state.sel='';state.hidden.clear();state.fan=k==='bay'||k==='coolant';
+ pause();state.view=k;state.back=null;setPose(presets[k]);state.solo=false;state.sel='';state.hidden.clear();state.fan=k==='bay'||k==='coolant'||k==='e46';
  state.explode=k==='bearings'?.85:k==='split'?.74:0;
  if(k==='cycle'){state.angle=0;state.cyl=0;pause()}
  sync();request()
@@ -2681,6 +2709,7 @@ function choose(k,orientPart=false){
  if(orientPart){
  pause();
  if(state.solo){state.solo=false;adjust()}
+ if(chassisKeys.has(k)&&!systems[state.view]?.has(k))mode('e46');
  if(systems[state.view]?.has(k)){
     if(k==='went')state.fan=true;
     state.hidden.delete(k);state.sel=k;setPose(state.view==='drive'?[0,0]:p.view);sync();request();return
@@ -2707,6 +2736,7 @@ $('dev-search').onkeydown=e=>{if(e.key==='Enter'&&developing()){e.preventDefault
 $('dev-prev').onclick=()=>stepDev(-1);$('dev-next').onclick=()=>stepDev(1);
 $('fit').onclick=()=>{if(developing()){setPose(byKey[state.sel].view);sync();request();return}state.persp=true;state.labels=true;state.angle=0;mode('bay')};
 $('run').onclick=()=>mode(cycling()?'model':'cycle');
+$('e46').onclick=()=>mode(state.view==='e46'?'shell':'e46');
 $('bay').onclick=()=>mode(state.view==='bay'&&!state.solo?'model':'bay');
 $('in').onclick=()=>mode(state.view==='inside'?'model':'inside');
 $('ex').onclick=()=>mode(state.view==='split'?'model':'split');

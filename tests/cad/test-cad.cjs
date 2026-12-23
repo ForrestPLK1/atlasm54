@@ -1,17 +1,18 @@
 const fs=require('node:fs'),assert=require('node:assert/strict');
 const cp=require('node:child_process'),path=require('node:path');
 process.chdir(path.resolve(__dirname,'../..'));
-const before=process.env.CAD_BASELINE?fs.readFileSync(process.env.CAD_BASELINE,'utf8'):cp.execFileSync('git',['show','9223d50b5697559894998065f84e760f4dd051e4:index.html'],{encoding:'utf8',maxBuffer:4<<20});
+const before=process.env.CAD_BASELINE?fs.readFileSync(process.env.CAD_BASELINE,'utf8'):cp.execFileSync('git',['show','199f6db789097915c02b1250841a71ae61dc2c56:index.html'],{encoding:'utf8',maxBuffer:4<<20});
 const after=fs.readFileSync('index.html','utf8');
 (async()=>{
 const getScript=s=>s.match(/<script>([\s\S]*?)<\/script>/)[1];
 const syncScript=s=>getScript(s).replace("(async()=>{","(()=>{").replace(/await (?:globalThis\.ATLAS_CAD_READY|Promise\.all\(\[[^\]]+\]\));/,'');
 const original=syncScript(before),current=syncScript(after);
 new Function(current);
-const changed={icv:'icv',airbox:'airbox',klapafil:'klapafil',wkladpow:'wkladpow',kanal:'kanal',maf:'maf',guma:'guma'};
+const added={skorupa:'skorupa',belka:'belka'};
+const changed={...added,icv:'icv',airbox:'airbox',klapafil:'klapafil',wkladpow:'wkladpow',kanal:'kanal',maf:'maf',guma:'guma'};
 async function loadFiles(html,baseline=false){
  for(const m of html.matchAll(/<script src="([^"]+)"><\/script>/g)){
-  const content=baseline?(process.env.CAD_BASELINE?fs.readFileSync(path.join(path.dirname(process.env.CAD_BASELINE),m[1]),'utf8'):cp.execFileSync('git',['show','9223d50b5697559894998065f84e760f4dd051e4:'+m[1]],{encoding:'utf8',maxBuffer:16<<20})):fs.readFileSync(m[1],'utf8');
+  const content=baseline?(process.env.CAD_BASELINE?fs.readFileSync(path.join(path.dirname(process.env.CAD_BASELINE),m[1]),'utf8'):cp.execFileSync('git',['show','199f6db789097915c02b1250841a71ae61dc2c56:'+m[1]],{encoding:'utf8',maxBuffer:16<<20})):fs.readFileSync(m[1],'utf8');
   new Function(content)();
  }
  await Promise.all(Object.keys(globalThis).filter(k=>k.startsWith('ATLAS_')&&k.endsWith('_READY')).map(k=>globalThis[k]));
@@ -65,7 +66,8 @@ class FakeWorker{
 }
 const source=current.replace('paint();sync();draw();','sync();return {state,pieces,byKey,hp,shown,raster,mode,choose,selectDev,drawHighGPU,releaseHighGPU,getPixels:()=>pixels,getFrame:()=>frame, drawSceneGPU, gpuSceneProjection, getSceneGPU:()=>sceneGPU, hit};');
 const a=new Function('document','window','requestAnimationFrame','cancelAnimationFrame','Worker','return '+source.trimStart())(document,window,requestAnimationFrame,cancelAnimationFrame,FakeWorker);
-assert.equal(a.pieces.length,111);
+assert.equal(beforeGeom.pieces.length,111);
+assert.equal(a.pieces.length,113);
 assert.ok(a.byKey.blok.cad);
 assert.equal(a.byKey.blok.mat.length,globalThis.ATLAS_CAD_BLOCK.triangleCount);
 assert.ok(a.byKey.glowica.cad);
@@ -79,19 +81,25 @@ for (let old of beforeGeom.pieces) {
  assert.equal(next.tri.length,3*next.mat.length);assert.ok(next.xyz.every(Number.isFinite));
  assert.ok(next.tri.every(i=>i<next.xyz.length/3),old.key+' invalid index');
  if(next.normal){assert.equal(next.normal.length,next.xyz.length);assert.ok(next.normal.every(Number.isFinite));}
- if(!Object.hasOwn(changed,old.key))for(let k of ['xyz','tri','mat','normal'])assert.deepEqual(next[k],old[k],old.key+' '+k);
+ for(let k of ['xyz','tri','mat','normal'])assert.deepEqual(next[k],old[k],old.key+' '+k);
 }
 for (const [key,name] of Object.entries(changed)){
  const p=a.byKey[key],d=newAssets[name];
  assert.ok(p.cad);assert.equal(p.mat.length,d.triangleCount);
  assert.equal(p.cadPath,'assets/M54B30-'+name+'.step.zip');
- assert.ok(p.xyz.every((v,i)=>Math.abs(v-(d.xyz[i]*d.positionScale+d.positionOrigin[i%3]))<.00006));
+ assert.ok(p.xyz.every((v,i)=>v===Math.fround(d.xyz[i]*d.positionScale+d.positionOrigin[i%3])));
  const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
  for(let i=0;i<p.xyz.length;i++){lo[i%3]=Math.min(lo[i%3],p.xyz[i]);hi[i%3]=Math.max(hi[i%3],p.xyz[i]);}
- assert.ok(lo.every((v,i)=>hi[i]-v>1&&hi[i]-v<700));
+ if(Object.hasOwn(added,key)){
+    const dz=hi[2]-lo[2];
+    assert.ok(key==='skorupa'?dz>4100&&dz<4400:dz>150&&dz<300);
+    assert.ok(p.tri.every(i=>i<p.xyz.length/3));
+    assert.ok(p.normal.every(Number.isFinite));
+    afterTotal+=p.mat.length;
+ }else assert.ok(lo.every((v,i)=>hi[i]-v>1&&hi[i]-v<700));
  console.log('PASS '+key+' origin-aware position decoding, '+d.triangleCount+' triangles, bounds '+lo+' / '+hi);
 }
-console.log('PASS 104 untouched parts, 111 total. Triangles '+beforeTotal+' -> '+afterTotal);
+console.log('PASS 111 untouched parts, 113 total. Triangles '+beforeTotal+' -> '+afterTotal);
 if(process.env.CAD_REVIEW_DIR){
  fs.mkdirSync(process.env.CAD_REVIEW_DIR,{recursive:true});
  for(const key of ['blok','glowica','dekiel','uszcz','lancuch','vanos','termo','pokrywa','pompa','kanal','airbox','wkladpow','klapafil','maf','guma','przep','icv','disa','dolot','oslona','oslonalistwy','korek','zbwsp','pokfil','bagnet','zbiornik','chlodnica','tunel','pasprzod','sprysk','kielichy','podszybie','mikroklapa','wneki','gorny','went','filtr','bplus','ebox','sap','servo','zbham','pas','alt','kolo','ac','wsp','dolny']){
@@ -106,7 +114,7 @@ function validate(expected){
  assert.equal(el('name').textContent,a.byKey[expected].name);assert.match(el('dev-meta').textContent,new RegExp('ID: '+expected+' '));
 }
 assert.equal(el('dev-tools').hidden,true);
-el('dev').onclick();validate('blok');assert.equal(el('dev-tools').hidden,false);assert.equal(el('part').options.length,112);
+el('dev').onclick();validate('blok');assert.equal(el('dev-tools').hidden,false);assert.equal(el('part').options.length,114);
 let unique=0;
 for(const p of a.pieces){
  el('part').value=p.key;el('part').onchange();validate(p.key);
@@ -119,9 +127,9 @@ el('dev-next').onclick();validate(filtered[filtered.length>1?1:0].value);
 el('dev-prev').onclick();validate(filtered[0].value);
 el('dev-search').value='lozysk';el('dev-search').oninput();assert.ok(el('part').options.some(o=>o.value==='podpory'),'Polish folding');
 el('dev-search').value='xxxxxxxxxx_no_result';el('dev-search').oninput();assert.equal(el('part').options.length,1);assert.equal(el('dev-prev').disabled,true);assert.equal(el('dev-next').disabled,true);
-a.choose('wal',true);validate('wal');assert.equal(el('dev-search').value,'');assert.equal(el('part').options.length,112);
+a.choose('wal',true);validate('wal');assert.equal(el('dev-search').value,'');assert.equal(el('part').options.length,114);
 a.state.zoom=2;el('fit').onclick();assert.equal(a.state.zoom,1);validate('wal');
-el('dev').onclick();assert.equal(a.state.view,'bay');assert.equal(a.state.solo,false);assert.equal(el('dev-tools').hidden,true);assert.equal(el('part').options.length,112);
+el('dev').onclick();assert.equal(a.state.view,'bay');assert.equal(a.state.solo,false);assert.equal(el('dev-tools').hidden,true);assert.equal(el('part').options.length,114);
 el('view').value='dev';el('view').onchange();validate('wal');
 root.events.keydown({key:'Escape'});assert.equal(a.state.view,'bay');assert.equal(a.state.solo,false);assert.equal(el('dev-tools').hidden,true);
 a.mode('head');assert.deepEqual(a.pieces.filter(a.shown).map(p=>p.key).sort(),['glowica','loze_dolot','loze_wydech']);
@@ -129,7 +137,7 @@ a.mode('bearings');assert.equal(a.pieces.filter(a.shown).length,6);
 a.mode('model');el('part').value='termo';el('part').onchange();assert.equal(a.state.sel,'termo');assert.equal(a.state.solo,false);
 el('solo').onclick();assert.equal(a.state.solo,true);assert.deepEqual(a.pieces.filter(a.shown).map(p=>p.key),['termo']);
 el('solo').onclick();assert.equal(a.state.solo,false);
-console.log('PASS syntax; geometry verified separately; '+unique+'/111 individually rendered; filtering, Polish search, prev/next, empty search, related selection, camera reset, DEV button and dropdown, Escape, bearing view, original isolation.');
+console.log('PASS syntax; geometry verified separately; '+unique+'/113 individually rendered; filtering, Polish search, prev/next, empty search, related selection, camera reset, DEV button and dropdown, Escape, bearing view, original isolation.');
 // DEV lifecycle: off by default, select supported, progress, stale job rejection,
  // success, disable, exit and resume. Actual worker mesh is tested separately.
  a.mode('dev');a.selectDev('glowica');
@@ -173,6 +181,28 @@ assert.ok(a.drawSceneGPU(700,400,true));assert.equal(gpuBuffers,b);assert.ok(gpu
 a.selectDev('glowica');assert.equal(el('cad-download').href,'assets/M54B30-head.step.zip');assert.ok(a.drawSceneGPU(1100,700,false));
 for(const key of ['dekiel','dolot']){a.selectDev(key);assert.ok(a.drawSceneGPU(1100,700,false));}
 a.mode('bay');assert.ok(a.drawSceneGPU(800,500,false));
+assert.ok(!a.shown(a.byKey.skorupa)&&!a.shown(a.byKey.belka));
+el('e46').onclick();
+assert.equal(a.state.view,'e46');
+for(const k of ['skorupa','belka','lapy','blok','miska','airbox'])assert.ok(a.shown(a.byKey[k]),k);
+for(const k of ['kielichy','podszybie','wneki','dolna'])assert.ok(!a.shown(a.byKey[k]),k);
+assert.ok(a.drawSceneGPU(800,500,false));
+function renderBody(view){
+ assert.equal(a.state.view,view);
+ a.raster(1000,620,false,false);
+ const pixels=a.getPixels();
+ let coverage=0;
+ for(let i=3;i<pixels.length;i+=4)if(pixels[i])coverage++;
+ assert.ok(coverage>24000&&coverage<500000,view+' coverage '+coverage);
+ if(process.env.ATLAS_RGBA_DIR)fs.writeFileSync(path.join(process.env.ATLAS_RGBA_DIR,view+'.rgba'),pixels);
+}
+renderBody('e46');
+el('e46').onclick();
+renderBody('shell');
+assert.deepEqual(a.pieces.filter(a.shown).map(p=>p.key),['skorupa']);
+assert.ok(a.drawSceneGPU(800,500,false));
+a.mode('bay');a.choose('belka',true);assert.ok(a.shown(a.byKey.belka));
+console.log('PASS E46 shell, mounted M54 and original bay isolation');
 a.mode('bearings');assert.ok(a.drawSceneGPU(800,500,false));
 a.mode('cycle');assert.ok(a.drawSceneGPU(800,500,true));
 a.mode('dev');a.selectDev('termo');assert.equal(el('cad-download').hidden,true);assert.ok(a.drawSceneGPU(800,500,false));

@@ -14,6 +14,10 @@ t0=time.monotonic()
 def log(s):print(f'{time.monotonic()-t0:.1f}s {s}',flush=True)
 def write_mesh(shapes,target):
   linear,angular=(.015,.085) if target=="head" else ((.015,.065) if target=="timing" else ((.025,.085) if target=="intake" else (.045,.12)))
+  # The entire E46 shell exceeds the ±327.67 mm range of the engine codec.
+  # Keep int16 and vary the position step per asset. Normals stay unchanged.
+  if target=="skorupa":linear,angular=.22,.11
+  scale=10 if target=="skorupa" else 50 if target=="belka" else 100
   vertices=[]; normals=[]; triangles=[]; mats=[]
   for k,(_,shape,base_mat) in enumerate(shapes):
     
@@ -48,16 +52,16 @@ def write_mesh(shapes,target):
   assert len(xyz)==len(norm) and len(idx)==3*len(material) and idx.max()<len(xyz)//3
   assert np.isfinite(xyz).all() and np.isfinite(norm).all()
   # Store a per-asset origin so large positive assembly coordinates cannot
-  # overflow a signed 16-bit mesh at 0.01 mm spacing.
+  # overflow a signed 16-bit mesh.
   points=xyz.reshape(-1,3)
   origin=np.round((points.min(axis=0)+points.max(axis=0))/2,2)
-  q=np.rint((points-origin)*100)
+  q=np.rint((points-origin)*scale)
   assert q.min()>=-32768 and q.max()<=32767
   qxyz=q.astype('<i2').reshape(-1)
-  assert np.max(np.abs(qxyz.reshape(-1,3).astype(np.float32)/100+origin-points))<=.0051
+  assert np.max(np.abs(qxyz.reshape(-1,3).astype(np.float32)/scale+origin-points))<=.51/scale
   qnorm=np.rint(np.clip(norm,-1,1)*32767).astype('<i2')
   def b64(arr):return base64.b64encode(arr.tobytes()).decode('ascii')
-  data={'format':'atlas-cad-v1','units':'mm','positionScale':.01,'positionOrigin':origin.astype(float).tolist(),'normalScale':1/32767,'vertexCount':len(xyz)//3,'triangleCount':len(material),'linearDeflection':linear,'angularDeflection':angular,'xyz':b64(qxyz),'normal':b64(qnorm),'tri':b64(idx),'mat':b64(material)}
+  data={'format':'atlas-cad-v1','units':'mm','positionScale':1/scale,'positionOrigin':origin.astype(float).tolist(),'normalScale':1/32767,'vertexCount':len(xyz)//3,'triangleCount':len(material),'linearDeflection':linear,'angularDeflection':angular,'xyz':b64(qxyz),'normal':b64(qnorm),'tri':b64(idx),'mat':b64(material)}
   (OUT/f'{target}-cad-mesh.js').write_text('/* Generated from valid OCCT B-rep. */\nglobalThis.ATLAS_CAD_BLOCK='+json.dumps(data,separators=(',',':'))+';\n',encoding='utf-8')
   log(f'PASS {data["vertexCount"]} vertices, {data["triangleCount"]} triangles')
 def make_asset(target,shapes):
