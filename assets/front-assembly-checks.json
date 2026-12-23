@@ -11,10 +11,10 @@
     "guma": 9,
     "icv": 2,
     "maf": 3,
-    "airbox": 1,
+    "airbox": 10,
     "wkladpow": 2,
     "klapafil": 1,
-    "kanal": 1
+    "kanal": 11
   },
   "timing": {
     "head_chain_0_interference_mm3": 0,

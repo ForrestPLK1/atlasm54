@@ -83,71 +83,7 @@ def gasket():
     holes += [cyl((x,209,z),(0,1,0),5.8,6) for z in [273-i*91 for i in range(7)] for x in [-53,46.5]]
     holes += [poly_envelope(PRIMARY,290,316,7)]
     return [('head_gasket',one(cut(base,holes),'head gasket chain cutout'),3)]
-def ruled(rows):return S.makeLoft([rounded_wire_y(*row) for row in rows],True)
-def airbox():
-    outside=ruled([(117,365,389,96,61,17),(160,365,389,113,80,18),(228,364,391,129,97,17),(320,364,391,133,101,15),(323,364,391,137,104,17)])
-    inside=ruled([(122,365,389,91,56,15),(161,365,389,108,75,15),(228,364,391,124,92,14),(321,364,391,128,96,13),(327,364,391,128,96,13)])
-    inport=box((238,268,431),(26,60,70),7)
-    outside=fuse([outside,inport])
-    inhole=box((237,268,431),(42,49,59),6)
-    body=one(cut(outside,[inside,inhole]),'lower air filter chamber')
-    return [('lower_shell',body,4)]
-MA=(352,350,291);MB=(341,268,248);MD=norm(tuplev(V(*MB)-V(*MA)))
-def lid():
-    outer=plenum([(323,364,391,137,104,17),(331,364,391,133,101,15),(369,364,389,126,94,19),(389,358,381,112,81,22),(394,351,379,94,77,19)])
-    inner=plenum([(319,364,391,129,96,13),(331,364,391,128,96,13),(369,364,389,121,89,16),(387,358,381,107,76,19),(389,351,379,90,72,16)])
-    p=V(*MA)-MD*39
-    neck=S.makeCylinder(48,39,p,MD)
-    bore=S.makeCylinder(41,65,p-MD*5,MD)
-    base=one(cut(fuse([outer,neck]),[inner,bore]),'upper clean air chamber')
-    # Straight shallow reinforcing ribs on roof follow original visual scale.
-    ribs=[]
-    for x in range(273,440,13):
-        y=390-abs(x-352)*.028
-        rib=box((x,y,381),(4.5,7,111),1.5)
-        if vol(base.intersect(rib,tol=1e-6))>2:ribs.append(rib)
-    if ribs:base=one(cut(fuse([base]+ribs),[bore]),'ribbed lid with unobstructed outlet')
-    return [('lid',base,4)]
-def filter_element():
-    seal=one(cut(box((364,311,391),(251,22,187),2.3),[box((364,311,391),(236,26,172),1)]),'filter seal')
-    # Continuous zig-zag paper as a thin polygon extruded along z.
-    # This is real closed geometry, not coincident zero-thickness surfaces.
-    n=42;left=247;right=481;points=[(left+(right-left)*i/(2*n),299+(23 if i%2 else 0)) for i in range(2*n+1)]
-    poly=points+[(x,y-.45) for x,y in reversed(points)]
-    w=W.makePolygon([V(x,y,305) for x,y in poly],close=True)
-    paper=S.extrudeLinear(w,[],V(0,0,172))
-    assert paper.isValid()
-    return [('rubber_frame',seal,7),('pleated_paper',paper,15)]
-def snorkel():
-    # A broad and shallow bellmouth tapers first, before it turns down.
-    # Construct the hollow loft by sewing corresponding outside and inside
-    # lateral B-rep surfaces plus the two planar annular lips. No unstable
-    # boolean between nearly coincident large spline lofts.
-    points=[(63,410,634),(63,410,575),(105,390,520),(142,340,475),(180,280,431),(225,268,431)]
-    maj=[143,91,60,37,31,31];minor=[19,20,22,25,25,25]
-    ps=[V(*q) for q in points];directions=[]
-    for i,p in enumerate(ps):
-        t=(ps[min(i+1,len(ps)-1)]-ps[max(i-1,0)]).normalized()
-        if i==0:t=V(0,0,-1)
-        if i==len(ps)-1:t=V(1,0,0)
-        directions.append(t)
-    def wires(delta):
-        return [W.makeEllipse(a-delta,b-delta,p,t,V(0,1,0).cross(t).normalized()) for p,t,a,b in zip(ps,directions,maj,minor)]
-    outer=wires(0);inner=wires(3)
-    # Construct each corresponding loft segment, retaining the lateral
-    # faces only. Segment end stations are shared exactly.
-    faces=[]
-    for i in range(len(ps)-1):
-        for ws,reverse in [(outer,False),(inner,True)]:
-            s=S.makeLoft(ws[i:i+2],True)
-            for f in s.Faces():
-                if f.geomType()=='PLANE' and (abs((f.Center()-ps[i]).dot(directions[i]))<1e-4 or abs((f.Center()-ps[i+1]).dot(directions[i+1]))<1e-4):continue
-                faces.append(cq.Face(f.wrapped.Reversed()) if reverse else f)
-    for i in [0,len(ps)-1]:faces.append(cq.Face.makeFromWires(outer[i],[inner[i]]))
-    shell=cq.Shell.makeShell(faces)
-    solid=S.makeSolid(shell)
-    if solid.Volume()<0:solid=cq.Solid(solid.wrapped.Reversed())
-    return [('snorkel',one(solid,'open bellmouth shell'),4)]
+from m54_airbox import airbox, lid, filter_element, MA, MB, MD, MID, DOWN, snorkel
 def maf():
     length=(V(*MB)-V(*MA)).Length
     p=V(*MA);d=MD
@@ -160,13 +96,13 @@ def maf():
     block=box(tuplev(center+u*44),(29,37,33),5)
     connector=box(tuplev(center+u*60),(18,26,25),4)
     return [('flow_tube',main,4),('electronics',block,13),('connector',connector,5)]
-MID=(332,212,158);TD=(264,175,43)
+TD=(264,175,43)
 def boots():
     # MAF to intermediate coupling; then throttle end. All faces shared.
-    p1=[MB,tuplev(V(*MB)+MD*18),(337,244,204),(332,224,182),MID]
-    dmid=norm((-.12,-.40,-1))
+    p1=[MB,(365,363,73),(365,341,51),(365,311,43),MID]
+    dmid=DOWN
     first,core=duct(p1,[44,44,43,43,42],[44,44,43,43,42],4,start=tuplev(MD),end=tuplev(dmid))
-    p2=[MID,tuplev(V(*MID)+dmid*20),(323,185,111),(307,175,68),(286,175,43),TD]
+    p2=[MID,tuplev(V(*MID)+dmid*19),(355,211,43),(330,185,43),(295,175,43),TD]
     second,core2=duct(p2,[42,42,42,42,42,42],[42]*6,4,start=tuplev(dmid),end=(-1,0,0))
     # Corrugation ribs are short annuli on straight sections, not solid plugs.
     r=[]
@@ -175,9 +111,15 @@ def boots():
         r.append(ring(tuplev(p),tuplev(MD),46,40,2.4))
     # Branch to ICV. The branch shell is joined to the second boot and both
     # internal cores reopened, so this is not overlapping closed hoses.
-    bp=[(318,180,95),(296,160,89),(265,150,62),(216,136,35),(188,136,25),(171,136,24)]
-    br,bc=duct(bp,[17]*6,[16]*6,3,end=(0,0,-1))
-    second=one(cut(fuse([second,br]),[core2,bc,cyl((252,175,43),(1,0,0),35,28),cyl((171,136,18),(0,0,1),11.5,16)]),'inner boot and open idle branch')
+    # Sweep under the throttle flange, then return parallel to the ICV.
+    bp=[(330,185,43),(318,144,61),(291,110,81),(239,97,87),
+        (189,98,84),(159,113,68),(151,125,44),(151,125,24)]
+    sp=E.makeSpline([V(*p) for p in bp],tangents=(V(0,-1,.4),V(0,0,-1)))
+    def sweep(radius):
+        return S.sweep(W.makeCircle(radius,V(*bp[0]),sp.tangentAt(0)),[],sp)
+    br=sweep(16)
+    bc=sweep(12.3)
+    second=one(cut(fuse([second,br]),[core2,bc,cyl((252,175,43),(1,0,0),35,28)]),'inner boot and open idle branch')
     return [('outer_boot',first,5),('inner_boot',second,5)]+[('corrugation',q,5) for q in r]+[
       ('clamp_maf',ring(tuplev(V(*MB)+MD*2),tuplev(MD),46.6,44,6),0),
       ('clamp_mid',ring(tuplev(V(*MID)+dmid*1),tuplev(dmid),44.4,42,6),0),
@@ -196,11 +138,20 @@ def throttle():
     shaft=cyl((230,175,4),(0,0,1),3,78)
     return [('housing',outer,12),('butterfly',plate,6),('shaft',shaft,0),('electric_cover',box((235,179,-24),(50,39,19),6),4)]
 def idle():
-    p=(171,136,24);body=cyl((171,136,-65),(0,0,1),22,70)
-    inlet=cyl((171,136,1),(0,0,1),16,23)
-    outlet=cyl((171,136,1),(0,1,0),16,32)
-    cast=one(fuse([body,inlet,outlet]),'ICV casting');cast=one(cut(cast,[cyl((171,136,-12),(0,0,1),12.3,38)]),'ICV inlet');cast=one(cut(cast,[cyl((171,132,1),(0,1,0),12.5,39)]),'ICV open bypass')
-    return [('ICV_housing',cast,12),('connector',box((171,136,-76),(35,30,27),5),4)]
+    # Offset the body to clear the throttle flange at X176. The upper
+    # adapter sits in the existing Ø32.2 counterbore at Y160..168.2.
+    body=cyl((151,125,-65),(0,0,1),22,70)
+    inlet=cyl((151,125,1),(0,0,1),16,23)
+    def reducer(r):
+        return S.makeLoft([W.makeCircle(r,V(x,y,1),V(0,1,0))
+            for x,y in [(151,125),(159,151),(159,160)]],True)
+    socket=cyl((171,160,1),(0,1,0),16,8.2)
+    cast=one(fuse([body,inlet,reducer(16),socket]),'ICV casting')
+    bore=S.makeLoft([W.makeCircle(r,V(x,y,1),V(0,1,0))
+        for x,y,r in [(151,124,11.8),(159,151,11.8),(165,160,9),
+            (171,168.2,12.3),(171,169,12.3)]],True)
+    cast=one(cut(cast,[cyl((151,125,-12),(0,0,1),12.3,38),bore]),'ICV open bypass')
+    return [('ICV_housing',cast,12),('connector',box((151,125,-78.5),(35,30,27),5),4)]
 def disa():
     # Match the CAD manifold plate x214,y262,z2; distinctive actuator and
     # real butterfly plate inside rectangular aperture, not a blocking cube.

@@ -132,6 +132,8 @@ button,select,input { font: inherit; }
 <script src="assets/vanos-cad-packed.js"></script>
 <script src="assets/disa-cad-packed.js"></script>
 <script src="assets/przep-cad-packed.js"></script>
+<script src="assets/guma-cad-data-0.js"></script>
+<script src="assets/guma-cad-data-1.js"></script>
 <script src="assets/guma-cad-packed.js"></script>
 <script src="assets/icv-cad-packed.js"></script>
 <script src="assets/maf-cad-packed.js"></script>
@@ -1591,7 +1593,7 @@ tube([[382,312,222],[406,301,218],[395,254,175],[368,200,119]],5,ru,9)
 
 def('airbox','Dolna obudowa filtra powietrza','Obudowa dolotu',[482,214,177],[53,44],'Z przodu komory po stronie dolotu, za zbiornikiem wyrównawczym.','Powietrze z kanału nad chłodnicą trafia do komory pod wkładem, a po oczyszczeniu płynie do przepływomierza.','kanal wkladpow klapafil maf');
 {
-const cadOK=loadCAD(part,globalThis.ATLAS_CAD_AIRBOX,'Dolna, wydrążona komora filtra CAD z wlotem i gniazdem wkładu. Kontur i niezwymiarowane wymiary są rekonstrukcją atlasową, nie OEM.','assets/M54B30-airbox.step.zip');
+const cadOK=loadCAD(part,globalThis.ATLAS_CAD_AIRBOX,'Obudowa BMW 13 71 7 501 975 z bocznym wlotem, dwiema tulejami i pięcioma klamrami. Kształt i wymiary obudowy oszacowano na podstawie zdjęcia i schematu BMW.','assets/M54B30-airbox.step.zip');
 if(!cadOK){
 loft([[365,117,389,192,121,17],[364,188,391,241,179,17],[364,232,391,262,197,17]],Y,bk);
 for(let s of pair){box(364+s*128,275,391,7,93,196,bk,4);box(364,275,391+s*96,259,92,7,bk,4);box(364+s*129,319,391,13,9,203,mid,5);box(364,319,391+s*98,267,9,10,mid,4)}
@@ -1607,17 +1609,17 @@ function paperPanel(x,y,z,w,d,h,n,seal,fold){
  let a=x-w/2+5+(w-10)*j/(2*n),b=y+(j%2?1:-1)*(h/2-1);
  let row=pair.map(s=>vertex([a,b,z+s*(d/2-5)]));if(old)strip(old,row,fold,false);old=row
  }}
-def('wkladpow','Wkład filtra powietrza','Wkład powietrza',[400,311,217],[18,72],'Pod żebrowaną pokrywą przed przepływomierzem.','Papierowe fałdy zwiększają powierzchnię filtra. Elastyczna ramka oddziela brudną stronę obudowy od czystej.','klapafil airbox maf');
+def('wkladpow','Wkład filtra powietrza','Wkład powietrza',[400,311,217],[18,72],'Pod płaską pokrywą przed przepływomierzem.','Papierowe fałdy zwiększają powierzchnię filtra. Elastyczna ramka oddziela brudną stronę obudowy od czystej.','klapafil airbox maf');
 {
-const cadOK=loadCAD(part,globalThis.ATLAS_CAD_WKLADPOW,'Ramka i rzeczywista pofałdowana bryła filtra w CAD. Kontur i niezwymiarowane wymiary są rekonstrukcją atlasową, nie OEM.','assets/M54B30-wkladpow.step.zip');
+const cadOK=loadCAD(part,globalThis.ATLAS_CAD_WKLADPOW,'Wkład 243 × 178 × 58 mm z uszczelką. Liczba i kształt fałd są przybliżone.','assets/M54B30-wkladpow.step.zip');
 if(!cadOK){
 paperPanel(364,290,391,243,178,58,47,cu,15);
 }
 }
 
-def('klapafil','Górna pokrywa filtra powietrza','Filtr powietrza',[423,416,192],[17,75],'Żebrowana część obudowy po prawej stronie widoku od przodu.','Po wybraniu „Ukryj część” zobaczysz prostokątny wkład. Z tyłu pokrywy wychodzi króciec przepływomierza.','wkladpow airbox maf kanal');
+def('klapafil','Górna pokrywa filtra powietrza','Filtr powietrza',[423,416,192],[17,75],'Płaska pokrywa ze ściętymi narożnikami po prawej stronie widoku od przodu.','Po wybraniu „Ukryj część” zobaczysz prostokątny wkład. Z tyłu pokrywy wychodzi króciec przepływomierza.','wkladpow airbox maf kanal');
 {
-const cadOK=loadCAD(part,globalThis.ATLAS_CAD_KLAPAFIL,'Żebrowana, wydrążona górna pokrywa airboxa CAD z króćcem MAF. Kontur i niezwymiarowane wymiary są rekonstrukcją atlasową, nie OEM.','assets/M54B30-klapafil.step.zip');
+const cadOK=loadCAD(part,globalThis.ATLAS_CAD_KLAPAFIL,'Pokrywa CAD z płaskim wierzchem i tylnym króćcem MAF. Kształt i wymiary obudowy oszacowano na podstawie zdjęcia i schematu BMW.','assets/M54B30-klapafil.step.zip');
 if(!cadOK){
 box(364,324,391,271,10,204,ru,11);
 loft([[364,330,391,266,200,11],[364,375,389,251,184,19],[358,389,381,225,161,22],[351,394,379,190,154,19]],Y,bk);
@@ -1629,7 +1631,7 @@ ring([352,355,298],Z,48,42,37,bk,32)
 
 def('kanal','Kanał wlotowy znad chłodnicy','Wlot powietrza',[227,329,528],[0,64],'Nad górną krawędzią chłodnicy.','Doprowadza powietrze spod pasa przedniego do obudowy filtra.','airbox chlodnica');
 {
-const cadOK=loadCAD(part,globalThis.ATLAS_CAD_KANAL,'Wydrążony kanał wlotowy CAD od pasa przedniego do airboxa. Kontur i niezwymiarowane wymiary są rekonstrukcją atlasową, nie OEM.','assets/M54B30-kanal.step.zip');
+const cadOK=loadCAD(part,globalThis.ATLAS_CAD_KANAL,'Wlot BMW 13 71 7 501 988 nad chłodnicą i oddzielne kolanko 13 71 7 509 118. Kształt i wymiary obudowy oszacowano na podstawie zdjęcia i schematu BMW.','assets/M54B30-kanal.step.zip');
 if(!cadOK){
 loft([[249,268,431,51,60,9],[216,295,466,67,67,10],[198,369,493,91,46,10],[166,398,516,152,42,10],[110,408,556,238,36,9],[63,410,633,288,39,8]],Z,bk);
 plate([63,410,633],Z,287,36,5,mid,7);plate([63,410,636],Z,278,27,4,ru,4);for(let x of [1,89,161])box(x,410,638,5,27,6,bk)

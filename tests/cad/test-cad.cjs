@@ -1,17 +1,17 @@
 const fs=require('node:fs'),assert=require('node:assert/strict');
 const cp=require('node:child_process'),path=require('node:path');
 process.chdir(path.resolve(__dirname,'../..'));
-const before=process.env.CAD_BASELINE?fs.readFileSync(process.env.CAD_BASELINE,'utf8'):cp.execFileSync('git',['show','30b1a1f3c7f0cc003862e416e0ec65bcd48c387f:index.html'],{encoding:'utf8',maxBuffer:4<<20});
+const before=process.env.CAD_BASELINE?fs.readFileSync(process.env.CAD_BASELINE,'utf8'):cp.execFileSync('git',['show','9223d50b5697559894998065f84e760f4dd051e4:index.html'],{encoding:'utf8',maxBuffer:4<<20});
 const after=fs.readFileSync('index.html','utf8');
 (async()=>{
 const getScript=s=>s.match(/<script>([\s\S]*?)<\/script>/)[1];
 const syncScript=s=>getScript(s).replace("(async()=>{","(()=>{").replace(/await (?:globalThis\.ATLAS_CAD_READY|Promise\.all\(\[[^\]]+\]\));/,'');
 const original=syncScript(before),current=syncScript(after);
 new Function(current);
-const changed={glowica:'head',dekiel:'timing',dolot:'intake',uszcz:'uszcz',lancuch:'lancuch',vanos:'vanos',disa:'disa',przep:'przep',guma:'guma',icv:'icv',maf:'maf',airbox:'airbox',wkladpow:'wkladpow',klapafil:'klapafil',kanal:'kanal'};
+const changed={icv:'icv',airbox:'airbox',klapafil:'klapafil',wkladpow:'wkladpow',kanal:'kanal',maf:'maf',guma:'guma'};
 async function loadFiles(html,baseline=false){
  for(const m of html.matchAll(/<script src="([^"]+)"><\/script>/g)){
-  const content=baseline?(process.env.CAD_BASELINE?fs.readFileSync(path.join(path.dirname(process.env.CAD_BASELINE),m[1]),'utf8'):cp.execFileSync('git',['show','30b1a1f3c7f0cc003862e416e0ec65bcd48c387f:'+m[1]],{encoding:'utf8',maxBuffer:16<<20})):fs.readFileSync(m[1],'utf8');
+  const content=baseline?(process.env.CAD_BASELINE?fs.readFileSync(path.join(path.dirname(process.env.CAD_BASELINE),m[1]),'utf8'):cp.execFileSync('git',['show','9223d50b5697559894998065f84e760f4dd051e4:'+m[1]],{encoding:'utf8',maxBuffer:16<<20})):fs.readFileSync(m[1],'utf8');
   new Function(content)();
  }
  await Promise.all(Object.keys(globalThis).filter(k=>k.startsWith('ATLAS_')&&k.endsWith('_READY')).map(k=>globalThis[k]));
@@ -91,10 +91,10 @@ for (const [key,name] of Object.entries(changed)){
  assert.ok(lo.every((v,i)=>hi[i]-v>1&&hi[i]-v<700));
  console.log('PASS '+key+' origin-aware position decoding, '+d.triangleCount+' triangles, bounds '+lo+' / '+hi);
 }
-console.log('PASS 96 untouched parts, 111 total. Triangles '+beforeTotal+' -> '+afterTotal);
+console.log('PASS 104 untouched parts, 111 total. Triangles '+beforeTotal+' -> '+afterTotal);
 if(process.env.CAD_REVIEW_DIR){
  fs.mkdirSync(process.env.CAD_REVIEW_DIR,{recursive:true});
- for(const key of ['blok','glowica','dekiel','uszcz','lancuch','vanos','termo','pokrywa','pompa','kanal','airbox','wkladpow','klapafil','maf','guma','przep','icv','disa','dolot']){
+ for(const key of ['blok','glowica','dekiel','uszcz','lancuch','vanos','termo','pokrywa','pompa','kanal','airbox','wkladpow','klapafil','maf','guma','przep','icv','disa','dolot','oslona','oslonalistwy','korek','zbwsp','pokfil','bagnet','zbiornik','chlodnica','tunel','pasprzod','sprysk','kielichy','podszybie','mikroklapa','wneki','gorny','went','filtr','bplus','ebox','sap','servo','zbham','pas','alt','kolo','ac','wsp','dolny']){
   const p=a.byKey[key],enc=v=>Buffer.from(v.buffer,v.byteOffset,v.byteLength).toString('base64');
   fs.writeFileSync(path.join(process.env.CAD_REVIEW_DIR,key+'.json'),JSON.stringify({xyz:enc(p.xyz),normal:enc(p.normal||new Float32Array(p.xyz.length)),tri:enc(p.tri),mat:enc(p.mat)}))
  }
